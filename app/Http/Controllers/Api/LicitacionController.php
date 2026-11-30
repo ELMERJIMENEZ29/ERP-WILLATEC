@@ -19,8 +19,10 @@ use App\Notifications\OportunidadComentarioNotification;
 use Illuminate\Http\Request;
 use Illuminate\Support\Carbon;
 use Illuminate\Support\Facades\Artisan;
+use Illuminate\Support\Facades\Cache;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Validation\Rule;
+use Illuminate\Validation\ValidationException;
 
 class LicitacionController extends Controller
 {
@@ -100,7 +102,7 @@ class LicitacionController extends Controller
 
     public function store(Request $request)
     {
-        $payload = $this->validatePayload($request);
+        $payload = $this->validatePayload($request, true);
         $payload['created_by'] = $request->user()?->id;
         $payload['creado_por'] = $payload['creado_por'] ?? $this->userDisplayName($request->user());
         $payload['creado_en'] = $payload['creado_en'] ?? now('America/Lima');
@@ -149,7 +151,21 @@ class LicitacionController extends Controller
 
     public function procesarAlertasVencimiento()
     {
-        $exitCode = Artisan::call('oportunidades:enviar-alertas');
+        $lock = Cache::lock('oportunidades-alertas-http', 120);
+
+        if (! $lock->get()) {
+            return response()->json([
+                'ok' => true,
+                'skipped' => true,
+                'message' => 'El proceso de alertas ya se encuentra en ejecución.',
+            ], 202);
+        }
+
+        try {
+            $exitCode = Artisan::call('oportunidades:enviar-alertas');
+        } finally {
+            optional($lock)->release();
+        }
 
         return response()->json([
             'ok' => $exitCode === 0,
@@ -161,6 +177,13 @@ class LicitacionController extends Controller
     {
         $payload = $this->validatePayload($request);
         unset($payload['es_nueva']);
+
+        if (! $this->sameDateTimeValue($licitacion->vigencia, $payload['vigencia'] ?? null)
+            && $payload['vigencia']->lessThanOrEqualTo(now('America/Lima'))) {
+            throw ValidationException::withMessages([
+                'vigencia' => 'La vigencia debe ser posterior a la fecha y hora actual.',
+            ]);
+        }
 
         $this->ensureCanUpdate($request, $licitacion, $payload);
         $payload['modificado_en'] = $payload['modificado_en'] ?? now('America/Lima');
@@ -329,6 +352,15 @@ class LicitacionController extends Controller
         ]);
 
         $cotizacionOrigen = Cotizacion::with(['estadoCotizacion', 'moneda'])->findOrFail($validated['cotizacion_id']);
+        if ($licitacion->tipo !== 'privado' && $licitacion->cotizaciones()->exists()) {
+            return response()->json([
+                'message' => 'Esta oportunidad solo puede tener una cotizacion vinculada.',
+                'errors' => [
+                    'cotizacion_id' => ['Las oportunidades de licitacion y WHEREX mantienen una sola cotizacion.'],
+                ],
+            ], 422);
+        }
+
         $existingRelacion = LicitacionCotizacion::with('licitacion:id,tipo,empresa,requerimiento')
             ->where('cotizacion_id', $cotizacionOrigen->id)
             ->where('licitacion_id', '<>', $licitacion->id)
@@ -426,11 +458,22 @@ class LicitacionController extends Controller
     {
         abort_if((int) $cotizacion->licitacion_id !== (int) $licitacion->id, 404);
 
+        $cotizacion->load('cotizacion.estadoCotizacion');
+        $estadoCotizacion = mb_strtolower((string) ($cotizacion->cotizacion?->estadoCotizacion?->nombre ?? $cotizacion->estado));
+        $isDraftOnExpiredOpportunity = $licitacion->estado === 'vencida'
+            && str_contains($estadoCotizacion, 'borrador');
+        $assignedUserId = (int) ($licitacion->asignado_a ?: $licitacion->ejecutivo_id);
+        $isAssignedExecutive = $assignedUserId > 0 && $assignedUserId === (int) $request->user()?->id;
+
         if (! in_array($cotizacion->origen ?? 'vinculada', ['vinculada', 'generada'], true)) {
             abort(403, 'Solo se pueden desvincular cotizaciones vinculadas o generadas desde la oportunidad.');
         }
 
-        if (! $this->canDeleteOwnRecord($request, $cotizacion->creado_por, $cotizacion->creado_por_id)) {
+        $canReleaseDraftFromExpiredOpportunity = $isDraftOnExpiredOpportunity
+            && ($request->user()?->hasRole('superadmin') || $isAssignedExecutive);
+
+        if (! $canReleaseDraftFromExpiredOpportunity
+            && ! $this->canDeleteOwnRecord($request, $cotizacion->creado_por, $cotizacion->creado_por_id)) {
             abort(403, 'Solo puedes desvincular cotizaciones que vinculaste o generaste.');
         }
 
@@ -464,7 +507,7 @@ class LicitacionController extends Controller
     /**
      * @return array<string, mixed>
      */
-    private function validatePayload(Request $request): array
+    private function validatePayload(Request $request, bool $requireFutureVigencia = false): array
     {
         $request->merge([
             'tipo' => $this->nullableTrim($request->input('tipo')) ?? 'licitacion',
@@ -544,6 +587,12 @@ class LicitacionController extends Controller
 
         $validated['es_nueva'] = filter_var($validated['es_nueva'] ?? true, FILTER_VALIDATE_BOOLEAN);
         $validated['vigencia'] = $this->parseLimaDateTime($validated['vigencia']);
+
+        if ($requireFutureVigencia && $validated['vigencia']->lessThanOrEqualTo(now('America/Lima'))) {
+            throw ValidationException::withMessages([
+                'vigencia' => 'La vigencia debe ser posterior a la fecha y hora actual.',
+            ]);
+        }
 
         foreach (['asignado_en', 'creado_en', 'modificado_en'] as $dateField) {
             if (! empty($validated[$dateField])) {
@@ -880,6 +929,11 @@ class LicitacionController extends Controller
             abort(403, 'No se puede modificar el contenido al marcar la oportunidad como presentada.');
         }
 
+        if (($payload['estado'] ?? null) === 'cerrada'
+            && $request->user()?->hasAnyRole(['licitacion', 'superadmin'])) {
+            return;
+        }
+
         if ($this->isCreator($request, $licitacion)) {
             return;
         }
@@ -953,7 +1007,7 @@ class LicitacionController extends Controller
     {
         $user = $request->user();
 
-        if (! $user || in_array($licitacion->estado, ['ganada', 'perdida', 'no_se_realizara', 'vencida'], true)) {
+        if (! $user || in_array($licitacion->estado, ['ganada', 'perdida', 'no_se_realizara', 'vencida', 'cerrada'], true)) {
             return false;
         }
 
@@ -973,10 +1027,33 @@ class LicitacionController extends Controller
         }
 
         if ($licitacion->tipo === 'licitacion') {
-            return $user->hasRole('licitacion') || $this->isCreator($request, $licitacion);
+            // `can()` depende de la cache de permisos de Spatie. Durante una
+            // actualización de permisos puede quedar desfasada respecto a
+            // los permisos ya cargados en la relación del usuario.
+            $hasPermission = $user->can('licitaciones.marcar_atendida')
+                || $user->roles->contains(fn ($role) => $role->permissions->contains(
+                    fn ($permission) => $permission->name === 'licitaciones.marcar_atendida'
+                ));
+
+            return $hasPermission || $this->isCreator($request, $licitacion);
         }
 
-        return (int) ($licitacion->asignado_a ?: $licitacion->ejecutivo_id) === (int) $user->id;
+        if ((int) ($licitacion->asignado_a ?: $licitacion->ejecutivo_id) !== (int) $user->id) {
+            return false;
+        }
+
+        if ($licitacion->tipo !== 'privado') {
+            return true;
+        }
+
+        $cotizaciones = $licitacion->cotizaciones()
+            ->with('cotizacion.estadoCotizacion')
+            ->get();
+
+        return $cotizaciones->isNotEmpty()
+            && $cotizaciones->every(fn (LicitacionCotizacion $relacion): bool =>
+                $relacion->cotizacion !== null && $this->isApprovedCotizacion($relacion->cotizacion)
+            );
     }
 
     /**
@@ -1079,14 +1156,14 @@ class LicitacionController extends Controller
         if ($previousEstado !== $nextEstado) {
             $descripcion = 'Estado cambiado de '.$this->estadoLabel($previousEstado).' a '.$this->estadoLabel($nextEstado).'.';
 
-            if (in_array($nextEstado, ['perdida', 'no_se_realizara', 'vencida'], true) && $licitacion->motivo_cierre) {
+            if (in_array($nextEstado, ['perdida', 'no_se_realizara', 'vencida', 'cerrada'], true) && $licitacion->motivo_cierre) {
                 $descripcion .= ' Motivo: '.$licitacion->motivo_cierre.'.';
             }
 
             $this->createHistoryIfMissing($licitacion, [
                 'fecha' => $now,
                 'usuario' => $usuario,
-                'tipo' => in_array($nextEstado, ['ganada', 'perdida', 'no_se_realizara', 'vencida'], true) ? 'cierre' : 'estado',
+                'tipo' => in_array($nextEstado, ['ganada', 'perdida', 'no_se_realizara', 'vencida', 'cerrada'], true) ? 'cierre' : 'estado',
                 'descripcion' => $descripcion,
             ]);
         }
@@ -1144,6 +1221,7 @@ class LicitacionController extends Controller
             'perdida' => 'Perdida',
             'no_se_realizara' => 'No se realizara',
             'vencida' => 'Vencida',
+            'cerrada' => 'Cerrada',
             default => $estado ?: 'Sin estado',
         };
     }
@@ -1238,6 +1316,7 @@ class LicitacionController extends Controller
             'perdida',
             'no_se_realizara',
             'vencida',
+            'cerrada',
         ];
     }
 }

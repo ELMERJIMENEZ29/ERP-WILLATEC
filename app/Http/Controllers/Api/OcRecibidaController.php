@@ -72,6 +72,7 @@ class OcRecibidaController extends Controller
         $request->validate([
             'search' => 'nullable|string|max:255',
             'estado' => 'nullable|in:pendiente,en_proceso,por_entrega,atendido,cancelado',
+            'user_id' => 'nullable|integer|exists:users,id',
             'per_page' => 'nullable|integer|min:1|max:100',
         ]);
 
@@ -92,6 +93,10 @@ class OcRecibidaController extends Controller
             $query->where('estado', $request->estado);
         }
 
+        if ($request->filled('user_id')) {
+            $query->where('user_id', $request->integer('user_id'));
+        }
+
         if ($request->filled('search')) {
             $search = $request->search;
             $query->where(function ($query) use ($search): void {
@@ -101,13 +106,34 @@ class OcRecibidaController extends Controller
             });
         }
 
-        return response()->json(
-            $query->latest()->paginate($request->integer('per_page', 10))
-        );
+        $summaryQuery = clone $query;
+        $summary = [
+            'total' => (clone $summaryQuery)->count(),
+            'documentos_pendientes' => (clone $summaryQuery)
+                ->where(function ($documentQuery): void {
+                    $documentQuery
+                        ->whereNull('orden_compra_cliente_path')
+                        ->orWhereNull('guia_emision_path')
+                        ->orWhereNull('factura_path');
+                })
+                ->count(),
+            'atendidas' => (clone $summaryQuery)
+                ->where('estado', OcRecibida::ESTADO_ATENDIDO)
+                ->count(),
+        ];
+
+        return response()->json([
+            ...$query->latest()->paginate($request->integer('per_page', 10))->toArray(),
+            'summary' => $summary,
+        ]);
     }
 
     public function show(Request $request, OcRecibida $ocRecibida)
     {
+        // Recalcula la cobertura al abrir la OC para reflejar entradas, devoluciones
+        // y reversiones de Kardex que hayan liberado stock nuevamente.
+        $this->sincronizarCompradoConInventario($ocRecibida, $request);
+
         return response()->json(
             $ocRecibida->load([
                 'items.cotizacionItem.proveedores',
@@ -126,6 +152,25 @@ class OcRecibidaController extends Controller
                 'usuario:id,nombres,apellidos,email',
             ])
         );
+    }
+
+    public function updateFechaRecepcion(Request $request, OcRecibida $ocRecibida)
+    {
+        $this->ensureCanEditOc($request, $ocRecibida);
+        $this->ensureOcIsNotCancelled($ocRecibida, 'No se puede editar una OC recibida cancelada.');
+
+        $validated = $request->validate([
+            'fecha_recepcion' => 'required|date',
+        ]);
+
+        $ocRecibida->update([
+            'fecha_recepcion' => $validated['fecha_recepcion'],
+        ]);
+
+        return response()->json([
+            'message' => 'Fecha de recepción actualizada correctamente.',
+            'oc_recibida' => $ocRecibida->refresh(),
+        ]);
     }
 
     public function store(Request $request)
@@ -157,8 +202,6 @@ class OcRecibidaController extends Controller
                 'message' => 'Debe seleccionar al menos un item con cantidad recibida mayor a cero.',
             ], 422);
         }
-
-        $this->validarCantidadesPendientes($cotizacion, $selectedItems);
 
         $ocRecibida = DB::transaction(function () use ($request, $validated, $cotizacion): OcRecibida {
             $ocRecibida = new OcRecibida([
@@ -215,7 +258,9 @@ class OcRecibidaController extends Controller
                     'marca' => $cotizacionItem->marca,
                     'unidad_medida' => $cotizacionItem->unidad_medida,
                     'cantidad_cotizada' => $cotizacionItem->cantidad,
-                    'cantidad_recibida' => min((int) $itemData['cantidad_recibida'], (int) $cotizacionItem->cantidad),
+                    // La OC del cliente puede solicitar una cantidad superior a la cotizada.
+                    // Se conserva la cantidad real recibida para stock, trazabilidad y futuras consultas.
+                    'cantidad_recibida' => (int) $itemData['cantidad_recibida'],
                     'seleccionado' => (bool) $itemData['seleccionado'] && (int) $itemData['cantidad_recibida'] > 0,
                 ]);
             }
@@ -657,7 +702,7 @@ class OcRecibidaController extends Controller
         }
 
         $inventarioService = app(InventarioService::class);
-        $ocRecibida->loadMissing('cotizacion');
+        $ocRecibida->loadMissing(['cotizacion', 'items.cotizacionItem']);
         $monedaId = $ocRecibida->cotizacion?->moneda_id;
 
         foreach ($ocRecibida->items->where('seleccionado', true) as $item) {
@@ -785,7 +830,7 @@ class OcRecibidaController extends Controller
         }
 
         $inventarioService = app(InventarioService::class);
-        $ocRecibida->loadMissing('cotizacion');
+        $ocRecibida->loadMissing(['cotizacion', 'items.cotizacionItem']);
         $changed = false;
 
         foreach ($ocRecibida->items->where('seleccionado', true) as $item) {
@@ -1118,39 +1163,6 @@ class OcRecibidaController extends Controller
             ->groupBy('cotizacion_item_id')
             ->pluck('cantidad_registrada', 'cotizacion_item_id')
             ->map(fn ($cantidad): int => (int) $cantidad);
-    }
-
-    private function validarCantidadesPendientes(Cotizacion $cotizacion, $selectedItems): void
-    {
-        $cotizacion->loadMissing('items');
-        $itemsById = $cotizacion->items->keyBy('id');
-        $cantidadesRegistradas = $this->cantidadesRegistradasPorItem($cotizacion);
-        $errors = [];
-
-        $selectedItems
-            ->groupBy(fn (array $item): int => (int) $item['cotizacion_item_id'])
-            ->each(function ($rows, int $cotizacionItemId) use ($itemsById, $cantidadesRegistradas, &$errors): void {
-                $cotizacionItem = $itemsById->get($cotizacionItemId);
-
-                if (! $cotizacionItem) {
-                    return;
-                }
-
-                $cantidadSolicitada = (int) $rows->sum(fn (array $row): int => (int) $row['cantidad_recibida']);
-                $cantidadCotizada = (int) $cotizacionItem->cantidad;
-                $cantidadRegistrada = (int) ($cantidadesRegistradas->get($cotizacionItemId, 0));
-                $cantidadPendiente = max(0, $cantidadCotizada - $cantidadRegistrada);
-
-                if ($cantidadSolicitada > $cantidadPendiente) {
-                    $errors["items.{$cotizacionItemId}.cantidad_recibida"] = [
-                        "El item {$cotizacionItem->descripcion} solo tiene {$cantidadPendiente} unidad(es) pendiente(s) por registrar en OC.",
-                    ];
-                }
-            });
-
-        if ($errors !== []) {
-            throw ValidationException::withMessages($errors);
-        }
     }
 
     private function marcarOportunidadesComoGanadas(Cotizacion $cotizacion): void

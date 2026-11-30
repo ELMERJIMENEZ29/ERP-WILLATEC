@@ -1,4 +1,4 @@
-<?php
+﻿<?php
 
 use App\Http\Controllers\Api\AlertaOperativaController;
 use App\Http\Controllers\Api\AuditoriaController;
@@ -76,13 +76,15 @@ if (! function_exists('permissionCatalog')) {
             ['key' => 'licitaciones.archivos', 'module' => 'Oportunidades', 'parent' => 'licitaciones', 'label' => 'Gestionar archivos', 'description' => 'Subir y eliminar archivos.'],
             ['key' => 'licitaciones.cotizaciones', 'module' => 'Oportunidades', 'parent' => 'licitaciones', 'label' => 'Relacionar cotizaciones', 'description' => 'Vincular cotizaciones.'],
             ['key' => 'licitaciones.cotizaciones_pdf', 'module' => 'Oportunidades', 'parent' => 'licitaciones', 'label' => 'Descargar PDF de cotizacion', 'description' => 'Descargar el PDF de una cotizacion vinculada y aprobada.'],
-            ['key' => 'usuarios', 'module' => 'Administracion', 'label' => 'Usuarios', 'description' => 'Administracion de usuarios.'],
+            ['key' => 'licitaciones.marcar_atendida', 'module' => 'Oportunidades', 'parent' => 'licitaciones', 'label' => 'Marcar licitacion como atendida', 'description' => 'Presentar una licitacion con evidencia y marcarla como atendida.'],
+        ['key' => 'usuarios', 'module' => 'Administracion', 'label' => 'Usuarios', 'description' => 'Administracion de usuarios.'],
             ['key' => 'usuarios.consultar', 'module' => 'Administracion', 'parent' => 'usuarios', 'label' => 'Consultar usuarios', 'description' => 'Ver usuarios del sistema.'],
             ['key' => 'usuarios.crear', 'module' => 'Administracion', 'parent' => 'usuarios', 'label' => 'Crear usuarios', 'description' => 'Registrar usuarios.'],
             ['key' => 'usuarios.editar', 'module' => 'Administracion', 'parent' => 'usuarios', 'label' => 'Editar usuarios', 'description' => 'Actualizar datos de usuarios.'],
             ['key' => 'usuarios.estado', 'module' => 'Administracion', 'parent' => 'usuarios', 'label' => 'Cambiar estado de usuarios', 'description' => 'Activar y desactivar usuarios.'],
             ['key' => 'usuarios.reset_password', 'module' => 'Administracion', 'parent' => 'usuarios', 'label' => 'Restablecer contrasenas', 'description' => 'Restablecer contrasenas de usuarios.'],
-            ['key' => 'configuracion', 'module' => 'Administracion', 'label' => 'Configuracion', 'description' => 'Ajustes generales del ERP.'],
+            ['key' => 'usuarios.seguridad', 'module' => 'Administracion', 'parent' => 'usuarios', 'label' => 'Gestionar seguridad de usuarios', 'description' => 'Restablecer 2FA y codigos de recuperacion con doble verificacion.'],
+        ['key' => 'configuracion', 'module' => 'Administracion', 'label' => 'Configuracion', 'description' => 'Ajustes generales del ERP.'],
             ['key' => 'mensajes', 'module' => 'General', 'label' => 'Mensajes', 'description' => 'Comunicaciones internas.'],
             ['key' => 'ordenes_compra', 'module' => 'Ordenes de compra', 'label' => 'Ordenes de compra', 'description' => 'OC recibidas y emitidas.'],
             ['key' => 'ordenes_compra.consultar', 'module' => 'Ordenes de compra', 'parent' => 'ordenes_compra', 'label' => 'Consultar OC', 'description' => 'Ver ordenes de compra y atenciones.'],
@@ -107,7 +109,8 @@ if (! function_exists('permissionCatalog')) {
             ['key' => 'inventario', 'module' => 'Inventario', 'label' => 'Ver inventario', 'description' => 'Acceso a kardex y movimientos.'],
             ['key' => 'inventario.kardex_entrada', 'module' => 'Inventario', 'parent' => 'inventario', 'label' => 'Registrar entrada Kardex', 'description' => 'Permite crear entradas de inventario.'],
             ['key' => 'inventario.kardex_salida', 'module' => 'Inventario', 'parent' => 'inventario', 'label' => 'Registrar salida Kardex', 'description' => 'Permite crear salidas de inventario.'],
-            ['key' => 'inventario.consultar', 'module' => 'Inventario', 'parent' => 'inventario', 'label' => 'Consultar movimientos', 'description' => 'Consultar inventario y movimientos.'],
+            ['key' => 'inventario.kardex_revertir', 'module' => 'Inventario', 'parent' => 'inventario', 'label' => 'Revertir salida Kardex', 'description' => 'Permite revertir salidas manuales y restaurar stock.'],
+        ['key' => 'inventario.consultar', 'module' => 'Inventario', 'parent' => 'inventario', 'label' => 'Consultar movimientos', 'description' => 'Consultar inventario y movimientos.'],
             ['key' => 'inventario.ajustar', 'module' => 'Inventario', 'parent' => 'inventario', 'label' => 'Ajustar stock', 'description' => 'Ajustar existencias manualmente.'],
             ['key' => 'inventario.documentos', 'module' => 'Inventario', 'parent' => 'inventario', 'label' => 'Gestionar documentos', 'description' => 'Adjuntar documentos a movimientos.'],
             ['key' => 'servicios', 'module' => 'Servicios', 'label' => 'Servicios', 'description' => 'Licencias, hosting y servicios.'],
@@ -175,6 +178,8 @@ Route::middleware(['auth:sanctum', 'token.idle'])->group(function () {
     Route::post('/two-factor/enable', [TwoFactorController::class, 'enable']);
     Route::get('/two-factor/qr', [TwoFactorController::class, 'qr']);
     Route::post('/two-factor/confirm', [TwoFactorController::class, 'confirm']);
+    Route::post('/two-factor/recovery-codes', [TwoFactorController::class, 'recoveryCodes'])
+        ->middleware('throttle:5,1');
     Route::delete('/two-factor/disable', [TwoFactorController::class, 'disable']);
 
     Route::get('/erp/refresh', [AuthController::class, 'refresh'])->middleware('throttle:30,1');
@@ -312,9 +317,13 @@ Route::middleware(['auth:sanctum', 'token.idle'])->group(function () {
     // USUARIOS
     Route::post('/users', [AuthController::class, 'register'])->middleware('permission:usuarios.crear');
     Route::patch('/users/{id}/reset-password', [AuthController::class, 'resetPassword'])->middleware('permission:usuarios.reset_password');
+    Route::post('/users/{id}/security/reset-2fa', [UserController::class, 'resetTwoFactor'])->middleware('permission:usuarios.seguridad');
+    Route::post('/users/{id}/security/recovery-codes', [UserController::class, 'regenerateRecoveryCodes'])->middleware('permission:usuarios.seguridad');
 
     Route::get('/notifications', [AuthController::class, 'notifications']);
     Route::patch('/notifications/{id}/read', [AuthController::class, 'markNotificationAsRead']);
+    Route::patch('/notifications/read-all', [AuthController::class, 'markAllNotificationsAsRead']);
+    Route::delete('/notifications/{id}', [AuthController::class, 'deleteNotification']);
     Route::get('/notification-preferences', [NotificationPreferenceController::class, 'show']);
     Route::put('/notification-preferences', [NotificationPreferenceController::class, 'update']);
     Route::post('/notification-preferences/sound', [NotificationPreferenceController::class, 'uploadSound']);
@@ -349,6 +358,9 @@ Route::middleware(['auth:sanctum', 'token.idle'])->group(function () {
     Route::post('/inventario/movimientos/{movimiento}/documento', [InventarioController::class, 'actualizarDocumento'])
         ->middleware('permission:inventario');
 
+    Route::post('/inventario/movimientos/{movimiento}/revertir', [InventarioController::class, 'revertirSalida'])
+        ->middleware('permission:inventario.kardex_revertir|inventario.kardex_salida');
+
     Route::get('/proveedores', [ProveedorController::class, 'index'])
         ->middleware('permission:proveedores.consultar');
 
@@ -369,6 +381,7 @@ Route::prefix('productos')->middleware(['auth:sanctum', 'token.idle'])->group(fu
     Route::post('/{producto}/ajustar-stock', [InventarioController::class, 'ajustarStock'])->middleware('permission:inventario.ajustar');
     Route::post('/{producto}/registrar-entrada', [InventarioController::class, 'registrarEntrada'])->middleware('permission:inventario.kardex_entrada');
     Route::post('/{producto}/registrar-salida', [InventarioController::class, 'registrarSalida'])->middleware('permission:inventario.kardex_salida');
+    Route::post('/registrar-salida-partner', [InventarioController::class, 'registrarSalidaPartner'])->middleware('permission:inventario.kardex_salida');
     Route::get('/{producto}/historial-cotizaciones', [ProductoController::class, 'historialCotizaciones'])->middleware('permission:productos');
     Route::get('/{id}', [ProductoController::class, 'show'])->middleware('permission:productos');
 
@@ -403,7 +416,7 @@ Route::prefix('licitaciones')
         Route::get('/{licitacion}', [LicitacionController::class, 'show'])->middleware('permission:licitaciones');
         Route::post('/{licitacion}/registrar-vista', [LicitacionController::class, 'registrarVista'])->middleware('permission:licitaciones');
         Route::put('/{licitacion}', [LicitacionController::class, 'update'])->middleware('permission:licitaciones.editar');
-        Route::delete('/{licitacion}', [LicitacionController::class, 'destroy'])->middleware('permission:licitaciones.eliminar');
+        Route::delete('/{licitacion}', [LicitacionController::class, 'destroy'])->middleware('permission:licitaciones');
         Route::post('/{licitacion}/comentarios', [LicitacionController::class, 'addComentario'])->middleware('permission:licitaciones.comentar');
         Route::post('/{licitacion}/archivos', [LicitacionController::class, 'addArchivo'])->middleware('permission:licitaciones.archivos');
         Route::post('/{licitacion}/cotizaciones', [LicitacionController::class, 'addCotizacion'])->middleware('permission:licitaciones.cotizaciones');
@@ -482,6 +495,9 @@ Route::prefix('cotizaciones')->middleware(['auth:sanctum', 'token.idle'])->group
     Route::put('/{id}/completa', [CotizacionController::class, 'updateCompleta'])
         ->middleware('permission:cotizaciones.editar');
 
+    Route::post('/{cotizacion}/duplicar', [CotizacionController::class, 'duplicar'])
+        ->middleware('permission:cotizaciones.crear');
+
     Route::patch('/{id}/recalcular', [CotizacionController::class, 'recalcular'])
         ->middleware('permission:cotizaciones.editar');
 
@@ -499,6 +515,9 @@ Route::prefix('cotizaciones')->middleware(['auth:sanctum', 'token.idle'])->group
 
     Route::get('/{cotizacion}/versiones', [CotizacionController::class, 'versiones'])
         ->middleware('permission:cotizaciones');
+
+    Route::get('/{cotizacion}/versiones/{version}/exportar-pdf', [CotizacionController::class, 'exportarVersionPdf'])
+        ->middleware('permission:cotizaciones.exportar|licitaciones.cotizaciones_pdf|licitaciones.cotizaciones|licitaciones');
 
     Route::post('/{cotizacion}/solicitar-modificacion', [CotizacionController::class, 'solicitarModificacion'])
         ->middleware('permission:cotizaciones.revision');
@@ -549,6 +568,7 @@ Route::prefix('oc-recibidas')->middleware(['auth:sanctum', 'token.idle'])->group
     Route::get('/', [OcRecibidaController::class, 'index'])->middleware('permission:ordenes_compra.consultar');
     Route::post('/', [OcRecibidaController::class, 'store'])->middleware('permission:ordenes_compra.crear');
     Route::get('/{ocRecibida}', [OcRecibidaController::class, 'show'])->middleware('permission:ordenes_compra.consultar');
+    Route::patch('/{ocRecibida}/fecha-recepcion', [OcRecibidaController::class, 'updateFechaRecepcion'])->middleware('permission:ordenes_compra.editar');
     Route::patch('/{ocRecibida}/items', [OcRecibidaController::class, 'updateItems'])->middleware('permission:ordenes_compra.items');
     Route::patch('/{ocRecibida}/items/{item}/asociar-producto', [OcRecibidaController::class, 'asociarProductoInterno'])->middleware('permission:ordenes_compra.items');
     Route::patch('/{ocRecibida}/cancelar', [OcRecibidaController::class, 'cancelar'])->middleware('permission:ordenes_compra.cancelar');

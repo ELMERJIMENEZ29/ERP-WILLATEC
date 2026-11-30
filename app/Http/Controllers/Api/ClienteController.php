@@ -14,6 +14,7 @@ class ClienteController extends Controller
         $request->validate([
             'estado' => 'nullable|string|max:50',
             'tipo_cliente_id' => 'nullable|integer|exists:tipo_clientes,id',
+            'forma_pago' => 'nullable|string|max:50',
             'search' => 'nullable|string|max:100',
             'per_page' => 'nullable|integer|min:1|max:100',
         ]);
@@ -26,6 +27,10 @@ class ClienteController extends Controller
 
         if ($request->filled('tipo_cliente_id')) {
             $query->where('tipo_cliente_id', $request->integer('tipo_cliente_id'));
+        }
+
+        if ($request->filled('forma_pago')) {
+            $query->where('forma_pago', $request->string('forma_pago')->toString());
         }
 
         if ($request->filled('search')) {
@@ -53,9 +58,10 @@ class ClienteController extends Controller
 
         $request->validate([
             'nombre' => 'required|string|max:255',
-            'ruc' => 'nullable|string|max:11',
+            'ruc' => 'nullable|string|max:11', // RUC (11) o DNI (8)
             'correo' => 'nullable|email|max:255',
             'telefono' => 'nullable|string|max:20',
+            'forma_pago' => 'nullable|in:AL CONTADO,CRÉDITO 15 DÍAS,CRÉDITO 30 DÍAS',
 
             'tipo_cliente_id' => 'nullable|exists:tipo_clientes,id',
             'moneda_id' => 'nullable|exists:monedas,id',
@@ -68,6 +74,7 @@ class ClienteController extends Controller
             'telefono' => $request->telefono,
             'direccion' => $request->direccion,
             'estado' => $request->estado ?? 'activo',
+            'forma_pago' => $request->input('forma_pago', 'CRÉDITO 30 DÍAS'),
             'tipo_cliente_id' => $request->tipo_cliente_id,
             'moneda_id' => $request->moneda_id,
         ]);
@@ -107,9 +114,10 @@ class ClienteController extends Controller
 
         $request->validate([
             'nombre' => 'required|string|max:255',
-            'ruc' => 'nullable|string|max:11',
+            'ruc' => 'nullable|string|max:11', // RUC (11) o DNI (8)
             'correo' => 'nullable|email|max:255',
             'telefono' => 'nullable|string|max:20',
+            'forma_pago' => 'nullable|in:AL CONTADO,CRÉDITO 15 DÍAS,CRÉDITO 30 DÍAS',
 
             'tipo_cliente_id' => 'nullable|exists:tipo_clientes,id',
             'moneda_id' => 'nullable|exists:monedas,id',
@@ -122,6 +130,7 @@ class ClienteController extends Controller
             'ruc',
             'correo',
             'telefono',
+            'forma_pago',
             'tipo_cliente_id',
             'moneda_id',
             'estado',

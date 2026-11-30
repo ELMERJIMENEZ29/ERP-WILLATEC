@@ -17,7 +17,7 @@ $simbolo = $cotizacion->moneda->simbolo ?? '$';
 $codigoMoneda = $cotizacion->moneda->codigo ?? 'USD';
 $nombreMoneda = $codigoMoneda === 'PEN' ? 'Soles Peruanos (PEN)' : 'Dolares Americanos (USD)';
 $formaPago = $cotizacion->forma_pago ?? 'AL CONTADO';
-$formaPagoCalendario = in_array($formaPago, ['CRÉDITO A 5 DÍAS', 'CRÉDITO 15 DÍAS', 'CRÉDITO 30 DÍAS'], true) ? ' calendario' : '';
+$formaPagoCalendario = in_array($formaPago, ['CRÉDITO A 5 DÍAS', 'CRÉDITO 15 DÍAS', 'CRÉDITO 30 DÍAS'], true) ? ' calendario, contados a partir de la fecha de emisión de la factura' : '';
 $adelantoPorcentajeRaw = $cotizacion->adelanto_porcentaje ?? null;
 $adelantoPorcentaje = $adelantoPorcentajeRaw !== null ? rtrim(rtrim(number_format((float) $adelantoPorcentajeRaw, 2, '.', ''), '0'), '.') : null;
 if ((bool) ($cotizacion->adelanto ?? false) && $adelantoPorcentaje !== null && (float) $adelantoPorcentajeRaw > 0) {
@@ -36,6 +36,7 @@ $direccionEmpresaFooter = $direccionEmpresaConfigurada !== '' ? $direccionEmpres
 $logoBancoNacion = public_path('img/banco-nacion-logo.png');
 $logoWillatec = public_path('img/logoWILLATEC-black.png');
 $logoHomologado = public_path('img/logo-homologado.png');
+$logoHomologado2 = public_path('img/logo-homologado-2.png');
 $logoBcp = public_path('img/bcp-logo.png');
 $logoYape = public_path('img/yape-logo.png');
 $qrYape = public_path('img/yape-qr.jpeg');
@@ -183,7 +184,7 @@ $logoFooter = public_path('img/logoWILLATEC-white.png');
     }
 
     .header {
-        border-bottom: 1px solid #E3F2FD;
+        border-bottom: 2px solid #E3F2FD;
     }
 
     .header-left {
@@ -198,35 +199,102 @@ $logoFooter = public_path('img/logoWILLATEC-white.png');
     }
 
     .header-left-new {
-        width: 38%;
-        padding: 10px 8px 8px 14px;
+        width: 28%;
+        padding: 10px 2px 8px 12px;
         text-align: left;
+        vertical-align: middle;
     }
 
     .header-center-new {
-        width: 22%;
-        padding: 6px 4px 8px;
+        width: 42%;
+        padding: 6px 5px 8px 5px;
         text-align: center;
-        border-left: 1px solid #DDE6F2;
-        border-right: 1px solid #DDE6F2;
+        border-left: none;
+        border-right: none;
+        vertical-align: top;
+    }
+
+    .header-center-box {
+        border-left: 1px solid #E6ECF5;
+        border-right: 1px solid #E6ECF5;
+        padding: 4px 10px 7px 10px;
+
+        margin-bottom: 5px;
     }
 
     .header-right-new {
-        width: 40%;
-        padding: 10px 14px 8px 8px;
+        width: 30%;
+        padding: 8px 10px 8px 6px;
         text-align: right;
+        vertical-align: top;
     }
 
     .logo-willatec {
-        height: 75px;
+        height: 68px;
         width: auto;
         display: block;
-        margin: 18px 0 0 0;
+        margin: 20px 0 0 0;
     }
 
     .logo-homologado-main {
-        height: 65px;
         width: auto;
+        height: auto;
+        vertical-align: middle;
+        display: inline-block;
+    }
+
+    .logo-homologado-left {
+        width: 125px;
+        height: auto;
+        max-width: none;
+        max-height: none;
+        position: relative;
+        left: -8px;
+    }
+
+    .logo-homologado-right {
+        max-height: 102px;
+        max-width: 72px;
+    }
+
+    .homologados-table {
+        width: 92%;
+        margin: 0 auto;
+        table-layout: fixed;
+    }
+
+    .homologado-cell {
+        width: 45%;
+        text-align: center;
+        vertical-align: middle;
+        padding: 0
+    }
+
+    .homologado-cell-left {
+        width: 52%;
+        text-align: center;
+        vertical-align: middle;
+        padding: 0;
+    }
+
+    .homologado-separator {
+        width: 8%;
+        text-align: center;
+        vertical-align: middle;
+    }
+
+    .homologado-cell-right {
+        width: 40%;
+        text-align: center;
+        vertical-align: middle;
+        padding: 0;
+    }
+
+    .homologado-separator-inner {
+        width: 1px;
+        height: 60px;
+        margin: 0 auto;
+        border-left: 1px solid #DDE6F2;
     }
 
     .mini-line {
@@ -236,10 +304,19 @@ $logoFooter = public_path('img/logoWILLATEC-white.png');
     }
 
     .tag {
-        font-size: 8.2px;
-        color: #2C2C4A;
-        letter-spacing: 2.2px;
+        font-size: 9.2px;
+        font-weight: 700;
+        color: #5f6f86;
+
+        letter-spacing: 1.1px;
         text-transform: uppercase;
+
+        text-align: center;
+
+        margin-top: 1px;
+        margin-bottom: 12px;
+
+        white-space: nowrap;
     }
 
     .company {
@@ -249,39 +326,33 @@ $logoFooter = public_path('img/logoWILLATEC-white.png');
         letter-spacing: 1px;
     }
 
-    .tag {
-        font-size: 8px;
-        color: #6B7A99;
-        letter-spacing: 1.5px;
-        text-transform: uppercase;
-        margin-top: 2px;
-    }
-
     .title {
-        font-size: 25px;
+        font-size: 20px;
         font-weight: 700;
         color: #1565C0;
-        letter-spacing: 2px;
+        letter-spacing: 1.2px;
         line-height: 1;
         margin-bottom: 6px;
+        text-align: right;
     }
 
     .meta {
         width: auto;
         margin-left: auto;
-        font-size: 8.6px;
+        font-size: 7.6px;
     }
 
     .meta td {
-        padding: 1px 3px;
+        padding: 1px 2px;
         color: #6B7A99;
-        line-height: 1.25;
+        line-height: 1.15;
         vertical-align: middle;
     }
 
     .meta .value {
+        padding-left: 6px;
         color: #2C2C4A;
-        font-weight: 600;
+        font-weight: 700;
         text-align: right;
     }
 
@@ -289,10 +360,10 @@ $logoFooter = public_path('img/logoWILLATEC-white.png');
         display: inline-block;
         background: #E3F2FD;
         color: #1565C0;
-        font-size: 7.8px;
-        font-weight: 600;
+        font-size: 7px;
+        font-weight: 700;
         padding: 2px 7px;
-        border-radius: 8px;
+        border-radius: 10px;
         margin-top: 4px;
     }
 
@@ -306,7 +377,13 @@ $logoFooter = public_path('img/logoWILLATEC-white.png');
     }
 
     .info-left {
+        border-right: none;
+    }
+
+    .info-content-left {
         border-right: 1px solid #E0E6F0;
+
+        padding-right: 14px;
     }
 
     .section-title {
@@ -820,10 +897,11 @@ $logoFooter = public_path('img/logoWILLATEC-white.png');
         width: 40%;
         text-align: center;
         color: #1565C0;
-        font-size: 7px;
+        font-size: 7.5px;
         font-weight: 700;
         letter-spacing: 2px;
         white-space: nowrap;
+        padding: 2px 0 4px;
     }
 
     .partners-logos-table {
@@ -872,6 +950,13 @@ $logoFooter = public_path('img/logoWILLATEC-white.png');
     .partner-synology {
         max-height: 18px;
     }
+
+    .partners-line,
+    .partners-line-left,
+    .partners-line-right {
+        border: none !important;
+        height: 0 !important;
+    }
 </style>
 
 <div class="left-strip-fixed"></div>
@@ -886,10 +971,46 @@ $logoFooter = public_path('img/logoWILLATEC-white.png');
             </td>
 
             <td class="header-center-new">
-                <div class="tag">¡SOMOS PROVEEDOR HOMOLOGADO!</div>
-                @if($logoHomologadoSrc = $pdfImage($logoHomologado))
-                <img src="{{ $logoHomologadoSrc }}" class="logo-homologado-main" alt="Homologado">
-                @endif
+                <div class="header-center-box">
+                    <div class="tag">
+                        ¡SOMOS PROVEEDOR HOMOLOGADO!
+                    </div>
+
+                    <table
+                        class="homologados-table"
+                        cellpadding="0"
+                        cellspacing="0">
+                        <tr>
+                            <td class="homologado-cell-left">
+
+                                @if($logoHomologado2Src = $pdfImage($logoHomologado2))
+                                <img
+                                    src="{{ $logoHomologado2Src }}"
+                                    class="logo-homologado-main logo-homologado-left"
+                                    alt="Homologado">
+                                @endif
+
+                            </td>
+
+                            <td class="homologado-separator">
+                                <div class="homologado-separator-inner"></div>
+                            </td>
+
+                            <td class="homologado-cell-right">
+
+                                @if($logoHomologadoSrc = $pdfImage($logoHomologado))
+                                <img
+                                    src="{{ $logoHomologadoSrc }}"
+                                    class="logo-homologado-main logo-homologado-right"
+                                    alt="Homologado">
+                                @endif
+
+                            </td>
+
+                        </tr>
+                    </table>
+
+                </div>
             </td>
 
             <td class="header-right-new">
@@ -930,6 +1051,12 @@ $logoFooter = public_path('img/logoWILLATEC-white.png');
         <table class="partners-logos-table" cellpadding="0" cellspacing="0">
             <tr>
                 <td class="partner-logo-cell">
+                    @if($logoMicrosoftSrc = $pdfImage($logoMicrosoft))
+                    <img src="{{ $logoMicrosoftSrc }}" class="partner-logo partner-microsoft">
+                    @endif
+                </td>
+                <td class="partner-separator"></td>
+                <td class="partner-logo-cell">
                     @if($logoDellSrc = $pdfImage($logoDell))
                     <img src="{{ $logoDellSrc }}" class="partner-logo partner-dell">
                     @endif
@@ -942,17 +1069,11 @@ $logoFooter = public_path('img/logoWILLATEC-white.png');
                 </td>
                 <td class="partner-separator"></td>
                 <td class="partner-logo-cell">
-                    @if($logoMicrosoftSrc = $pdfImage($logoMicrosoft))
-                    <img src="{{ $logoMicrosoftSrc }}" class="partner-logo partner-microsoft">
-                    @endif
-                </td>
-                <td class="partner-separator"></td>
-                <td class="partner-logo-cell">
                     @if($logoSynologySrc = $pdfImage($logoSynology))
                     <img src="{{ $logoSynologySrc }}" class="partner-logo partner-synology">
                     @endif
                 </td>
-                <td class="partner-separator"></td>
+                <td class="partner-separator"></td>|
                 <td class="partner-logo-cell">
                     @if($logoLenovoSrc = $pdfImage($logoLenovo))
                     <img src="{{ $logoLenovoSrc }}" class="partner-logo partner-lenovo">
@@ -1002,7 +1123,7 @@ $logoFooter = public_path('img/logoWILLATEC-white.png');
                         <th class="right" style="width:70px">Precio Unit Mensual</th>
                         <th class="right" style="width:80px">Precio Cantidad Mensual</th>
                         <th class="right" style="width:72px">Precio Total x Meses</th>
-                        <th class="center" style="width:76px">Disponibilidad</th>
+                        <th class="center" style="width:76px">Plazo de Entrega</th>
                     </tr>
                 </thead>
                 <tbody>
@@ -1098,9 +1219,9 @@ $logoFooter = public_path('img/logoWILLATEC-white.png');
                         </td>
                         <td class="center">
                             @if($item->disponibilidad_tipo === 'importacion')
-                            <div class="import">IMPORTACION<br>{{ $item->disponibilidad_dias }} dias c.<br>Puesta la OC.</div>
+                            <div class="import">IMPORTACIÓN<br>{{ $item->disponibilidad_dias }} dias calendario.<br>Puesta la OC.</div>
                             @else
-                            <div class="stock">STOCK DISP.<br>{{ $item->disponibilidad_dias }} dias c.<br>Puesta la OC.</div>
+                            <div class="stock">STOCK DISP.<br>{{ $item->disponibilidad_dias }} dias calendario.<br>Puesta la OC.</div>
                             @endif
                         </td>
                     </tr>
@@ -1123,6 +1244,7 @@ $logoFooter = public_path('img/logoWILLATEC-white.png');
                     <div class="condition"><span>&rsaquo;</span> Precios sujetos a cambio sin previo aviso.</div>
                     <div class="condition"><span>&rsaquo;</span> WILLATEC S.A.C, Incorporado al Régimen de Buenos Contribuyentes Resolución de Intendencia N° 0230050266292 (Emitido - Sunat)</div>
                     <div class="note">
+                        El plazo de entrega indicado es máximo y podrá cumplirse antes de lo previsto.<br>
                         El precio del producto esta sujeto al stock y nuevo ingreso de importacion de la marca.<br>
                         Para productos importados, el tiempo de entrega puede variar entre 20 y 25 dias calendario.
                     </div>

@@ -67,6 +67,7 @@ class OcEmitidaController extends Controller
             'search' => 'nullable|string|max:255',
             'proveedor' => 'nullable|string|max:255',
             'estado' => 'nullable|string|max:50',
+            'user_id' => 'nullable|integer|exists:users,id',
             'per_page' => 'nullable|integer|min:1|max:100',
         ]);
 
@@ -82,6 +83,10 @@ class OcEmitidaController extends Controller
             $query->where('estado', $request->estado);
         }
 
+        if ($request->filled('user_id')) {
+            $query->where('user_id', $request->integer('user_id'));
+        }
+
         if ($request->filled('search')) {
             $search = $request->search;
             $query->where(function ($query) use ($search): void {
@@ -92,9 +97,25 @@ class OcEmitidaController extends Controller
             });
         }
 
-        return response()->json(
-            $query->latest()->paginate($request->integer('per_page', 10))
-        );
+        $summaryQuery = clone $query;
+        $summary = [
+            'total' => (clone $summaryQuery)->count(),
+            'documentos_pendientes' => (clone $summaryQuery)
+                ->where(function ($documentQuery): void {
+                    $documentQuery
+                        ->whereNull('factura_path')
+                        ->orWhereNull('comprobante_pago_path');
+                })
+                ->count(),
+            'atendidas' => (clone $summaryQuery)
+                ->where('estado', 'atendido')
+                ->count(),
+        ];
+
+        return response()->json([
+            ...$query->latest()->paginate($request->integer('per_page', 10))->toArray(),
+            'summary' => $summary,
+        ]);
     }
 
     public function show(OcEmitida $ocEmitida)
@@ -113,6 +134,7 @@ class OcEmitidaController extends Controller
             'moneda' => 'nullable|string|max:10',
             'fecha_emision' => 'nullable|date',
             'observaciones' => 'nullable|string',
+            'mostrar_referencia_cotizacion' => 'sometimes|boolean',
             'items' => 'required|array|min:1',
             'items.*.cotizacion_item_id' => 'required|integer|exists:cotizacion_items,id',
             'items.*.cantidad' => 'required|integer|min:1',
@@ -167,6 +189,7 @@ class OcEmitidaController extends Controller
             'moneda' => 'nullable|string|max:10',
             'fecha_emision' => 'nullable|date',
             'observaciones' => 'nullable|string',
+            'mostrar_referencia_cotizacion' => 'sometimes|boolean',
             'items' => 'required|array|min:1',
             'items.*.cotizacion_item_id' => 'required|integer|exists:cotizacion_items,id',
             'items.*.cantidad' => 'required|integer|min:1',
@@ -416,6 +439,9 @@ class OcEmitidaController extends Controller
             'proveedor_contacto' => $proveedorSnapshot?->contacto,
             'proveedor_correo' => $proveedorSnapshot?->correo,
             'observaciones' => $validated['observaciones'] ?? null,
+            'mostrar_referencia_cotizacion' => array_key_exists('mostrar_referencia_cotizacion', $validated)
+                ? (bool) $validated['mostrar_referencia_cotizacion']
+                : ($ocEmitida->mostrar_referencia_cotizacion ?? true),
             'moneda' => strtoupper((string) ($validated['moneda'] ?? $cotizacion->moneda?->codigo ?? 'PEN')),
             'subtotal' => round($subtotal, 2),
             'igv' => $igv,

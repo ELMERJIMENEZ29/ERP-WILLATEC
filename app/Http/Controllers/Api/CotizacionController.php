@@ -347,6 +347,7 @@ class CotizacionController extends Controller
     public function store(Request $request)
     {
         $request->validate([
+            'oportunidad_id' => 'required|integer|exists:licitaciones,id',
             'cliente_id' => 'required|exists:clientes,id',
             'plantilla_id' => 'required|exists:plantillas,id',
             'titulo' => 'required|string',
@@ -383,7 +384,7 @@ class CotizacionController extends Controller
             'titulo' => $request->titulo ?? 'Cotizacion'.$numero,
             'tipo_cambio' => 1, // luego lo conectamos a API
             'validez_dias' => $request->integer('validez_dias') ?: 10,
-            'forma_pago' => $request->forma_pago ?? 'AL CONTADO',
+            'forma_pago' => $request->forma_pago ?? 'CRÉDITO 30 DÍAS',
             'adelanto' => $request->boolean('adelanto'),
             'adelanto_porcentaje' => $request->boolean('adelanto')
                 ? $request->input('adelanto_porcentaje')
@@ -633,6 +634,148 @@ class CotizacionController extends Controller
         ]);
     }
 
+    public function duplicar(Request $request, Cotizacion $cotizacion)
+    {
+        $request->validate([
+            'oportunidad_id' => 'required|integer|exists:licitaciones,id',
+        ]);
+
+        $oportunidad = Licitacion::findOrFail($request->integer('oportunidad_id'));
+        $assignedUserId = (int) ($oportunidad->asignado_a ?: $oportunidad->ejecutivo_id);
+
+        if ($assignedUserId > 0 && $assignedUserId !== (int) $request->user()->id) {
+            abort(403, 'Solo el ejecutivo asignado puede duplicar una cotización para esta oportunidad.');
+        }
+
+        if ($oportunidad->tipo !== 'privado' && $oportunidad->cotizaciones()->exists()) {
+            return response()->json([
+                'message' => 'Esta oportunidad ya tiene una cotización vinculada.',
+            ], 422);
+        }
+
+        $cotizacion->load([
+            'items.proveedores',
+            'items.destinosEntrega',
+            'costosAdicionales',
+        ]);
+
+        $duplicada = DB::transaction(function () use ($request, $cotizacion, $oportunidad): Cotizacion {
+            $estadoBorradorId = $this->estadoCotizacionId('borrador');
+            $numeroOrigen = (string) $cotizacion->numero;
+            $numero = $this->service->generarNumero();
+
+            $datos = $cotizacion->getAttributes();
+            unset($datos['id'], $datos['numero'], $datos['fecha'], $datos['estado_cotizacion_id'], $datos['delegado_id'], $datos['delegado_cotizacion_id'], $datos['user_id'], $datos['created_at'], $datos['updated_at']);
+
+            $datos['numero'] = $numero;
+            $datos['fecha'] = $this->todayBusinessDate();
+            $datos['estado_cotizacion_id'] = $estadoBorradorId;
+            $datos['user_id'] = $request->user()->id;
+            $datos['delegado_id'] = null;
+            $datos['delegado_cotizacion_id'] = null;
+            $datos['subtotal'] = 0;
+            $datos['igv'] = 0;
+            $datos['total'] = 0;
+            $datos['ganancia'] = 0;
+            $datos['total_gasto'] = 0;
+
+            $duplicada = Cotizacion::create($datos);
+
+            $estadoItemPendienteId = EstadoCotizacionItem::query()
+                ->where('nombre', 'like', '%pendiente%')
+                ->value('id') ?? 1;
+
+            foreach ($cotizacion->items as $item) {
+                $itemDatos = $item->getAttributes();
+                unset($itemDatos['id'], $itemDatos['cotizacion_id'], $itemDatos['created_at'], $itemDatos['updated_at']);
+                $itemDatos['cotizacion_id'] = $duplicada->id;
+                $itemDatos['estado_cotizacion_item_id'] = $estadoItemPendienteId;
+                $nuevoItem = CotizacionItem::create($itemDatos);
+
+                foreach ($item->proveedores as $proveedor) {
+                    $proveedorDatos = $proveedor->getAttributes();
+                    unset($proveedorDatos['id'], $proveedorDatos['cotizacion_item_id'], $proveedorDatos['created_at'], $proveedorDatos['updated_at']);
+                    $proveedorDatos['cotizacion_item_id'] = $nuevoItem->id;
+                    CotizacionItemProveedor::create($proveedorDatos);
+                }
+
+                foreach ($item->destinosEntrega as $destino) {
+                    $destinoDatos = $destino->getAttributes();
+                    unset($destinoDatos['id'], $destinoDatos['cotizacion_item_id'], $destinoDatos['created_at'], $destinoDatos['updated_at']);
+                    $destinoDatos['cotizacion_item_id'] = $nuevoItem->id;
+                    CotizacionItemDestino::create($destinoDatos);
+                }
+            }
+
+            foreach ($cotizacion->costosAdicionales as $costo) {
+                $costoDatos = $costo->getAttributes();
+                unset($costoDatos['id'], $costoDatos['cotizacion_id'], $costoDatos['created_at'], $costoDatos['updated_at']);
+                $costoDatos['cotizacion_id'] = $duplicada->id;
+                CotizacionCostosAdicional::create($costoDatos);
+            }
+
+            $this->service->recalcular($duplicada);
+
+            CotizacionHistorial::create([
+                'cotizacion_id' => $duplicada->id,
+                'estado_anterior_id' => null,
+                'estado_nuevo_id' => $estadoBorradorId,
+                'comentario' => "Cotización creada a partir de la cotización {$numeroOrigen}.",
+                'user_id' => $request->user()->id,
+            ]);
+
+            CotizacionHistorial::create([
+                'cotizacion_id' => $cotizacion->id,
+                'estado_anterior_id' => $cotizacion->estado_cotizacion_id,
+                'estado_nuevo_id' => $cotizacion->estado_cotizacion_id,
+                'comentario' => "Cotización duplicada por {$request->user()->nombres} {$request->user()->apellidos}: {$numero}.",
+                'user_id' => $request->user()->id,
+            ]);
+
+            $duplicada->load(['estadoCotizacion', 'moneda']);
+            $oportunidad->cotizaciones()->create([
+                'cotizacion_id' => $duplicada->id,
+                'numero' => $duplicada->numero,
+                'estado' => $duplicada->estadoCotizacion?->nombre ?? 'borrador',
+                'monto' => $duplicada->total,
+                'moneda' => $duplicada->moneda?->codigo,
+                'origen' => 'generada',
+                'creado_por_id' => $request->user()->id,
+                'creado_por' => trim($request->user()->nombres.' '.$request->user()->apellidos),
+                'creado_en' => now('America/Lima'),
+            ]);
+
+            $oportunidad->update([
+                'estado' => 'cotizacion_generada',
+                'modificado_por' => trim($request->user()->nombres.' '.$request->user()->apellidos),
+                'modificado_en' => now('America/Lima'),
+            ]);
+
+            $oportunidad->historial()->create([
+                'usuario' => trim($request->user()->nombres.' '.$request->user()->apellidos),
+                'tipo' => 'cotizacion',
+                'descripcion' => "Cotización {$duplicada->numero} duplicada y vinculada a la oportunidad.",
+                'fecha' => now('America/Lima'),
+            ]);
+
+            return $duplicada->refresh();
+        });
+
+        return response()->json([
+            'message' => "Cotización {$cotizacion->numero} duplicada correctamente.",
+            'cotizacion' => $duplicada->load([
+                'items.productoExterno',
+                'items.proveedores',
+                'items.destinosEntrega',
+                'costosAdicionales',
+                'cliente',
+                'plantilla',
+                'moneda',
+                'estadoCotizacion',
+            ]),
+        ], 201);
+    }
+
     // =========================
     // ITEMS
     // =========================
@@ -652,6 +795,7 @@ class CotizacionController extends Controller
             'costo_base' => 'required|numeric|min:0',
             'margen' => 'required|numeric|min:0',
             'nota' => 'nullable|string',
+            'modelo' => 'nullable|string|max:255',
             'garantia_meses' => 'nullable|integer|min:0|max:255',
             'disponibilidad_tipo' => 'required|in:stock,importacion',
             'disponibilidad_dias' => 'required|integer|min:1|max:200',
@@ -704,6 +848,7 @@ class CotizacionController extends Controller
                 'margen' => $margen,
                 'nota' => $request->nota,
                 'marca' => $request->marca,
+                'modelo' => $request->modelo,
                 'codigo' => $request->codigo,
                 'unidad_medida' => $request->unidad_medida ?? 'UND',
                 'garantia_meses' => $request->garantia_meses,
@@ -984,6 +1129,7 @@ class CotizacionController extends Controller
             $query->where(function ($query) use ($search): void {
                 $query->where('descripcion', 'like', "%{$search}%")
                     ->orWhere('marca', 'like', "%{$search}%")
+                    ->orWhere('modelo', 'like', "%{$search}%")
                     ->orWhere('codigo', 'like', "%{$search}%")
                     ->orWhere('proveedor', 'like', "%{$search}%")
                     ->orWhereHas('proveedores', function ($query) use ($search): void {
@@ -1164,6 +1310,18 @@ class CotizacionController extends Controller
                 'propuesta' => $this->buildCotizacionEditablePayloadFromSnapshot($versionSeleccionada->snapshot),
                 'requested_by' => $request->user()->id,
             ]);
+
+            CotizacionHistorial::create([
+                'cotizacion_id' => $cotizacion->id,
+                'estado_anterior_id' => $cotizacion->estado_cotizacion_id,
+                'estado_nuevo_id' => $cotizacion->estado_cotizacion_id,
+                'comentario' => sprintf(
+                    'Modificacion V%s creada: %s',
+                    $modificacion->version_number,
+                    $modificacion->motivo
+                ),
+                'user_id' => $request->user()->id,
+            ]);
         });
 
         if ($modificacion) {
@@ -1339,10 +1497,21 @@ class CotizacionController extends Controller
             'motivo' => 'nullable|string|max:1000',
         ]);
 
+        $motivoCancelacion = $request->input('motivo') ?: 'Modificacion cancelada por el usuario.';
+
         $modificacion->update([
             'estado' => CotizacionModificacion::ESTADO_CANCELADA,
-            'comentario_revision' => $request->input('motivo') ?: 'Modificacion cancelada por el usuario.',
+            'comentario_revision' => $motivoCancelacion,
             'submitted_at' => null,
+        ]);
+
+        $modificacion->loadMissing('cotizacion');
+        CotizacionHistorial::create([
+            'cotizacion_id' => $modificacion->cotizacion_id,
+            'estado_anterior_id' => $modificacion->cotizacion?->estado_cotizacion_id,
+            'estado_nuevo_id' => $modificacion->cotizacion?->estado_cotizacion_id,
+            'comentario' => sprintf('Modificacion V%s cancelada: %s', $modificacion->version_number, $motivoCancelacion),
+            'user_id' => $request->user()->id,
         ]);
 
         return response()->json([
@@ -1363,11 +1532,22 @@ class CotizacionController extends Controller
             'comentario_revision' => 'required|string|max:1000',
         ]);
 
+        $comentarioRechazo = $request->string('comentario_revision')->toString();
+
         $modificacion->update([
             'estado' => CotizacionModificacion::ESTADO_RECHAZADA,
             'reviewed_by' => $request->user()->id,
-            'comentario_revision' => $request->string('comentario_revision')->toString(),
+            'comentario_revision' => $comentarioRechazo,
             'reviewed_at' => now(),
+        ]);
+
+        $modificacion->loadMissing('cotizacion');
+        CotizacionHistorial::create([
+            'cotizacion_id' => $modificacion->cotizacion_id,
+            'estado_anterior_id' => $modificacion->cotizacion?->estado_cotizacion_id,
+            'estado_nuevo_id' => $modificacion->cotizacion?->estado_cotizacion_id,
+            'comentario' => sprintf('Modificacion V%s rechazada: %s', $modificacion->version_number, $comentarioRechazo),
+            'user_id' => $request->user()->id,
         ]);
 
         $modificacion->refresh()->load(['cotizacion', 'solicitante', 'revisor']);
@@ -1425,6 +1605,17 @@ class CotizacionController extends Controller
             'reviewed_at' => now(),
         ]);
 
+        CotizacionHistorial::create([
+            'cotizacion_id' => $cotizacion->id,
+            'estado_anterior_id' => $cotizacion->estado_cotizacion_id,
+            'estado_nuevo_id' => $cotizacion->estado_cotizacion_id,
+            'comentario' => sprintf(
+                'Modificacion V%s aprobada y aplicada como nueva version vigente.',
+                $nextVersionNumber
+            ),
+            'user_id' => $request->user()->id,
+        ]);
+
         return $version;
     }
 
@@ -1478,12 +1669,127 @@ class CotizacionController extends Controller
         ]);
     }
 
+    public function exportarVersionPdf(Request $request, Cotizacion $cotizacion, CotizacionVersion $version)
+    {
+        if ((int) $version->cotizacion_id !== (int) $cotizacion->id) {
+            abort(404, 'La version no pertenece a esta cotizacion.');
+        }
+
+        $cotizacion = $this->cotizacionDesdeSnapshot($cotizacion, $version);
+        $user = $request->user();
+        $soloPdfDesdeOportunidad = $user?->can('licitaciones.cotizaciones_pdf')
+            || ($user?->can('licitaciones') && ! $user?->can('cotizaciones.exportar'));
+
+        if ($request->boolean('desde_oportunidad') || $soloPdfDesdeOportunidad) {
+            $this->ensureCanExportPdfFromOpportunity($cotizacion);
+        }
+
+        if (! $cotizacion->plantilla || ! $cotizacion->plantilla->activo) {
+            abort(404, 'Plantilla no disponible');
+        }
+
+        $vista = $this->resolveCotizacionPdfView((string) $cotizacion->plantilla->formato_pdf);
+        $empresaConfiguracion = EmpresaConfiguracion::current();
+        $pdf = Pdf::loadView($vista, compact('cotizacion', 'empresaConfiguracion'))
+            ->setPaper('A4', 'portrait')
+            ->setOptions([
+                'isRemoteEnabled' => false,
+                'isLocalEnabled' => true,
+                'chroot' => public_path(),
+            ]);
+
+        $filename = $this->buildCotizacionPdfFilename($cotizacion, $version->numero_version);
+
+        return response($pdf->output(), 200, [
+            'Content-Type' => 'application/pdf',
+            'Content-Disposition' => $this->buildUtf8AttachmentDisposition($filename),
+            'X-Suggested-Filename' => $this->buildAsciiPdfFilenameFallback($filename),
+        ]);
+    }
+
+    private function cotizacionDesdeSnapshot(Cotizacion $cotizacion, CotizacionVersion $version): Cotizacion
+    {
+        $snapshot = is_array($version->snapshot) ? $version->snapshot : [];
+        $header = is_array($snapshot['cotizacion'] ?? null) ? $snapshot['cotizacion'] : [];
+
+        $cotizacion->forceFill(array_intersect_key($header, array_flip([
+            'numero',
+            'fecha',
+            'validez_dias',
+            'forma_pago',
+            'adelanto',
+            'adelanto_porcentaje',
+            'cuota_mensual',
+            'cuota_mensual_meses',
+            'entrega_provincia',
+            'entrega_destino',
+            'entrega_multidestino',
+            'tipo_cambio',
+            'titulo',
+            'modo_distribucion',
+            'moneda_id',
+            'subtotal',
+            'igv',
+            'total',
+            'ganancia',
+            'total_gasto',
+            'cliente_id',
+            'plantilla_id',
+            'estado_cotizacion_id',
+            'user_id',
+            'plataforma_id',
+            'cliente_nombre',
+            'cliente_ruc',
+            'cliente_contacto',
+            'cliente_telefono',
+            'cliente_correo',
+            'delegado_id',
+            'delegado_cotizacion_id',
+        ])));
+
+        $items = collect($snapshot['items'] ?? [])->map(function (array $item) use ($cotizacion): CotizacionItem {
+            $itemAttributes = $item;
+            unset($itemAttributes['proveedores'], $itemAttributes['destinos_entrega']);
+
+            $itemModel = new CotizacionItem();
+            $itemModel->forceFill($itemAttributes);
+            $itemModel->setAttribute('cotizacion_id', $cotizacion->id);
+            $itemModel->setRelation('proveedores', collect($item['proveedores'] ?? [])->map(function (array $provider): CotizacionItemProveedor {
+                $providerModel = new CotizacionItemProveedor();
+                $providerModel->forceFill($provider);
+                return $providerModel;
+            })->values());
+            $itemModel->setRelation('destinosEntrega', collect($item['destinos_entrega'] ?? [])->map(function (array $destination): CotizacionItemDestino {
+                $destinationModel = new CotizacionItemDestino();
+                $destinationModel->forceFill($destination);
+                return $destinationModel;
+            })->values());
+
+            return $itemModel;
+        })->values();
+
+        $costos = collect($snapshot['costos'] ?? [])->map(function (array $cost): CotizacionCostosAdicional {
+            $costModel = new CotizacionCostosAdicional();
+            $costModel->forceFill($cost);
+            return $costModel;
+        })->values();
+
+        $cotizacion->setRelation('items', $items);
+        $cotizacion->setRelation('costosAdicionales', $costos);
+        $cotizacion->setRelation('cliente', Cliente::find($cotizacion->cliente_id) ?: $cotizacion->cliente);
+        $cotizacion->setRelation('plantilla', Plantilla::find($cotizacion->plantilla_id) ?: $cotizacion->plantilla);
+        $cotizacion->setRelation('moneda', Moneda::find($cotizacion->moneda_id) ?: $cotizacion->moneda);
+        $cotizacion->setRelation('user', User::find($cotizacion->user_id) ?: $cotizacion->user);
+
+        return $cotizacion;
+    }
+
     private function ensureCanExportPdfFromOpportunity(Cotizacion $cotizacion): void
     {
         $estado = mb_strtolower((string) $cotizacion->estadoCotizacion?->nombre);
 
-        if ($estado !== 'aprobada') {
-            abort(422, 'La cotizacion vinculada solo puede descargarse desde la oportunidad cuando este aprobada.');
+        if (! in_array($estado, ['aprobada', 'oc registrada', 'oc_registrada'], true)) {
+            abort(422, 'La cotizacion vinculada solo puede descargarse desde la oportunidad cuando este aprobada o tenga una OC registrada.');
         }
 
         $hasPendingModification = $cotizacion->modificaciones()
@@ -1566,6 +1872,7 @@ class CotizacionController extends Controller
     public function storeCompleta(Request $request)
     {
         $request->validate([
+            'oportunidad_id' => 'required|integer|exists:licitaciones,id',
             'cliente_id' => 'required|exists:clientes,id',
             'plantilla_id' => 'required|exists:plantillas,id',
             'plataforma_id' => 'required|exists:plataformas,id',
@@ -1601,9 +1908,11 @@ class CotizacionController extends Controller
             'items.*.costo_base' => 'required|numeric|min:0',
             'items.*.margen' => 'required|numeric|min:0',
             'items.*.nota' => 'nullable|string',
+            'items.*.modelo' => 'nullable|string|max:255',
             'items.*.tipo' => 'nullable|string|in:catalogo,personalizado,externo',
             'items.*.producto_externo_id' => 'nullable|exists:productos_externos,id',
             'items.*.imagen' => 'sometimes|nullable',
+            'items.*.imagen_eliminada' => 'sometimes|boolean',
             'items.*.proveedores' => 'nullable|array',
             'items.*.proveedores.*.proveedor_id' => 'nullable|integer|exists:proveedores,id',
             'items.*.proveedores.*.nombre' => 'required|string|max:255',
@@ -1643,7 +1952,7 @@ class CotizacionController extends Controller
                 'titulo' => $request->titulo ?? 'Cotizacion'.$numero,
                 'tipo_cambio' => 1, // luego lo conectamos a API
                 'validez_dias' => $request->integer('validez_dias') ?: 10,
-                'forma_pago' => $request->forma_pago ?? 'AL CONTADO',
+                'forma_pago' => $request->forma_pago ?? 'CRÉDITO 30 DÍAS',
                 'adelanto' => $request->boolean('adelanto'),
                 'adelanto_porcentaje' => $request->boolean('adelanto')
                     ? $request->input('adelanto_porcentaje')
@@ -1704,6 +2013,7 @@ class CotizacionController extends Controller
                     'orden' => $index + 1,
                     'nota' => $item['nota'] ?? null,
                     'marca' => $item['marca'] ?? null,
+                    'modelo' => $item['modelo'] ?? null,
                     'codigo' => $item['codigo'] ?? null,
                     'unidad_medida' => $item['unidad_medida'] ?? 'UND',
                     'garantia_meses' => $item['garantia_meses'] ?? null,
@@ -1812,9 +2122,11 @@ class CotizacionController extends Controller
             'items.*.costo_base' => 'required|numeric|min:0',
             'items.*.margen' => 'required|numeric|min:0',
             'items.*.nota' => 'nullable|string',
+            'items.*.modelo' => 'nullable|string|max:255',
             'items.*.tipo' => 'nullable|string|in:catalogo,personalizado,externo',
             'items.*.producto_externo_id' => 'nullable|exists:productos_externos,id',
             'items.*.imagen' => 'sometimes|nullable',
+            'items.*.imagen_eliminada' => 'sometimes|boolean',
             'items.*.proveedores' => 'nullable|array',
             'items.*.proveedores.*.proveedor_id' => 'nullable|integer|exists:proveedores,id',
             'items.*.proveedores.*.nombre' => 'required|string|max:255',
@@ -1929,6 +2241,7 @@ class CotizacionController extends Controller
                     'orden' => $index + 1,
                     'nota' => $item['nota'] ?? null,
                     'marca' => $item['marca'] ?? null,
+                    'modelo' => $item['modelo'] ?? null,
                     'codigo' => $item['codigo'] ?? null,
                     'unidad_medida' => $item['unidad_medida'] ?? 'UND',
                     'garantia_meses' => $item['garantia_meses'] ?? null,
@@ -2101,6 +2414,7 @@ class CotizacionController extends Controller
                         'destino_entrega',
                         'nota',
                         'marca',
+                        'modelo',
                         'codigo',
                         'unidad_medida',
                         'disponibilidad',
@@ -2426,6 +2740,7 @@ class CotizacionController extends Controller
                 'orden' => $index + 1,
                 'nota' => $item['nota'] ?? null,
                 'marca' => $item['marca'] ?? null,
+                'modelo' => $item['modelo'] ?? null,
                 'codigo' => $item['codigo'] ?? null,
                 'unidad_medida' => $item['unidad_medida'] ?? 'UND',
                 'garantia_meses' => $item['garantia_meses'] ?? null,
@@ -2434,6 +2749,7 @@ class CotizacionController extends Controller
                 'proveedor' => $this->primerProveedorNombre($item['proveedores'] ?? null, $item['proveedor'] ?? null),
                 'link_proveedor' => $this->primerProveedorLink($item['proveedores'] ?? null, $item['link_proveedor'] ?? null),
                 'producto_id' => $item['producto_id'] ?? null,
+                'producto_externo_id' => $item['producto_externo_id'] ?? null,
                 'tipo' => $item['tipo'] ?? 'personalizado',
                 'imagen' => $this->resolveCotizacionItemImagenFromPayload($item),
                 'moneda_id' => $monedaId,
@@ -2506,6 +2822,7 @@ class CotizacionController extends Controller
             'items.*.costo_base' => 'required|numeric|min:0',
             'items.*.margen' => 'required|numeric|min:0',
             'items.*.nota' => 'nullable|string',
+            'items.*.modelo' => 'nullable|string|max:255',
             'items.*.marca' => 'nullable|string|max:255',
             'items.*.codigo' => 'nullable|string|max:255',
             'items.*.unidad_medida' => 'nullable|string|max:50',
@@ -2519,6 +2836,7 @@ class CotizacionController extends Controller
             'items.*.producto_id' => 'nullable|exists:productos,id',
             'items.*.producto_externo_id' => 'nullable|exists:productos_externos,id',
             'items.*.imagen' => 'sometimes|nullable',
+            'items.*.imagen_eliminada' => 'sometimes|boolean',
             'items.*.proveedores' => 'nullable|array',
             'items.*.proveedores.*.proveedor_id' => 'nullable|integer|exists:proveedores,id',
             'items.*.proveedores.*.nombre' => 'required|string|max:255',
@@ -2557,14 +2875,16 @@ class CotizacionController extends Controller
         }
     }
 
-    private function buildCotizacionPdfFilename(Cotizacion $cotizacion): string
+    private function buildCotizacionPdfFilename(Cotizacion $cotizacion, ?string $version = null): string
     {
         $fecha = Carbon::parse($cotizacion->fecha ?? $cotizacion->created_at)->format('Y-m-d');
 
         $cliente = $this->sanitizePdfFilenamePart($cotizacion->cliente_nombre ?? 'Cliente');
         $titulo = $this->sanitizePdfFilenamePart($cotizacion->titulo ?? 'Cotizacion');
 
-        return "{$fecha} COT. N-{$cotizacion->numero} - {$cliente} - {$titulo}.pdf";
+        $versionSuffix = filled($version) ? " - {$version}" : '';
+
+        return "{$fecha} COT. N-{$cotizacion->numero}{$versionSuffix} - {$cliente} - {$titulo}.pdf";
     }
 
     private function buildUtf8AttachmentDisposition(string $filename): string
@@ -2600,6 +2920,7 @@ class CotizacionController extends Controller
         $fallback = 'pdfs.cotizaciones.willatec-dolares';
         $formatoPdf = trim($formatoPdf);
         $formatoPdf = match ($formatoPdf) {
+            'willatec-dolares', 'willatec-soles', 'willatec-soles-estado' => 'willatec-soles',
             'gsd-privado' => 'alquiler-privado',
             'gsd-estado' => 'alquiler-estado',
             default => $formatoPdf,
@@ -2799,6 +3120,49 @@ class CotizacionController extends Controller
             return (int) $item['producto_externo_id'];
         }
 
+        $codigo = trim((string) ($item['codigo'] ?? ''));
+        $modelo = trim((string) ($item['modelo'] ?? ''));
+        $marca = trim((string) ($item['marca'] ?? ''));
+        $identificadores = array_values(array_unique(array_filter([$codigo, $modelo])));
+
+        // Reutiliza registros antiguos aunque el proveedor cambie o el modelo
+        // haya sido guardado historicamente dentro del campo codigo.
+        $existente = ProductoExterno::query()
+            ->when($identificadores !== [], function ($query) use ($identificadores, $marca): void {
+                $query->where(function ($identityQuery) use ($identificadores): void {
+                    foreach ($identificadores as $identificador) {
+                        $identityQuery
+                            ->orWhere('codigo', $identificador)
+                            ->orWhere('modelo', $identificador);
+                    }
+                });
+
+                if ($marca !== '') {
+                    $query->where(function ($brandQuery) use ($marca): void {
+                        $brandQuery
+                            ->whereRaw('LOWER(marca) = ?', [mb_strtolower($marca)])
+                            ->orWhereNull('marca')
+                            ->orWhere('marca', '');
+                    });
+                }
+            })
+            ->when($identificadores === [], function ($query) use ($item, $marca): void {
+                $query->where('descripcion', $item['descripcion'] ?? '')
+                    ->where(function ($brandQuery) use ($marca): void {
+                        if ($marca === '') {
+                            $brandQuery->whereNull('marca')->orWhere('marca', '');
+                        } else {
+                            $brandQuery->whereRaw('LOWER(marca) = ?', [mb_strtolower($marca)]);
+                        }
+                    });
+            })
+            ->latest('id')
+            ->first();
+
+        if ($existente) {
+            return (int) $existente->id;
+        }
+
         $fingerprint = ProductoExterno::fingerprintFrom($item);
 
         $productoExterno = ProductoExterno::firstOrCreate(
@@ -2806,6 +3170,7 @@ class CotizacionController extends Controller
             [
                 'descripcion' => $item['descripcion'],
                 'marca' => $item['marca'] ?? null,
+                'modelo' => $item['modelo'] ?? null,
                 'codigo' => $item['codigo'] ?? null,
                 'unidad_medida' => $item['unidad_medida'] ?? 'UND',
                 'proveedor' => $item['proveedor'] ?? null,
@@ -2851,6 +3216,10 @@ class CotizacionController extends Controller
     {
         $field = "items.$index.imagen";
 
+        if (filter_var($item['imagen_eliminada'] ?? false, FILTER_VALIDATE_BOOLEAN)) {
+            return null;
+        }
+
         if ($request->hasFile($field)) {
             $request->validate([
                 $field => 'image|max:2048',
@@ -2877,6 +3246,10 @@ class CotizacionController extends Controller
      */
     private function resolveCotizacionItemImagenFromPayload(array $item): ?string
     {
+        if (filter_var($item['imagen_eliminada'] ?? false, FILTER_VALIDATE_BOOLEAN)) {
+            return null;
+        }
+
         foreach (['imagen', 'imagen_path'] as $key) {
             if (! empty($item[$key]) && is_string($item[$key])) {
                 return $this->normalizePublicStoragePath($item[$key]);
