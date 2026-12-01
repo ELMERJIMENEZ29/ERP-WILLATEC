@@ -102,7 +102,7 @@ class LicitacionController extends Controller
 
     public function store(Request $request)
     {
-        $payload = $this->validatePayload($request, true);
+        $payload = $this->validatePayload($request, true, true);
         $payload['created_by'] = $request->user()?->id;
         $payload['creado_por'] = $payload['creado_por'] ?? $this->userDisplayName($request->user());
         $payload['creado_en'] = $payload['creado_en'] ?? now('America/Lima');
@@ -507,7 +507,11 @@ class LicitacionController extends Controller
     /**
      * @return array<string, mixed>
      */
-    private function validatePayload(Request $request, bool $requireFutureVigencia = false): array
+    private function validatePayload(
+        Request $request,
+        bool $requireFutureVigencia = false,
+        bool $requireLicitacionDestination = false
+    ): array
     {
         $request->merge([
             'tipo' => $this->nullableTrim($request->input('tipo')) ?? 'licitacion',
@@ -517,7 +521,7 @@ class LicitacionController extends Controller
             'observacion' => $this->nullableTrim($request->input('observacion')),
             'carpeta_servidor' => $request->input('carpeta_servidor', $request->input('carpetaServidor')),
             'forma_pago' => $request->input('forma_pago', $request->input('formaPago')),
-            'destino_entrega' => $request->input('destino_entrega', $request->input('destinoEntrega')),
+            'destino_entrega' => $this->nullableTrim($request->input('destino_entrega', $request->input('destinoEntrega'))),
             'wherex_id' => $request->input('wherex_id', $request->input('wherexId')),
             'wherex_url' => $request->input('wherex_url', $request->input('wherexUrl')),
             'comentarios_generales' => $request->input('comentarios_generales', $request->input('comentariosGenerales')),
@@ -584,6 +588,16 @@ class LicitacionController extends Controller
             'perdida_info' => 'nullable|array',
             'lecciones_aprendidas' => 'nullable|array',
         ]);
+
+        if (
+            $requireLicitacionDestination
+            && ($validated['tipo'] ?? null) === 'licitacion'
+            && empty($validated['destino_entrega'])
+        ) {
+            throw ValidationException::withMessages([
+                'destino_entrega' => 'El lugar de entrega es obligatorio para las licitaciones.',
+            ]);
+        }
 
         $validated['es_nueva'] = filter_var($validated['es_nueva'] ?? true, FILTER_VALIDATE_BOOLEAN);
         $validated['vigencia'] = $this->parseLimaDateTime($validated['vigencia']);
