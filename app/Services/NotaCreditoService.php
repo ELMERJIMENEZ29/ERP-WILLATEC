@@ -17,7 +17,10 @@ class NotaCreditoService
             $comprobante = Comprobante::query()->with(['items', 'notasCredito.items', 'cuentaPorPagar.pagos', 'cuentaPorCobrar.cobros', 'ocRecibida.items'])->lockForUpdate()->findOrFail($comprobante->id);
             $creditoPrevio = (float) $comprobante->notasCredito->sum('monto');
             $saldoAnulable = max((float) $comprobante->total - $creditoPrevio, 0);
-            $monto = $data['tipo_anulacion'] === 'total' ? $saldoAnulable : round((float) $data['monto'], 2);
+            $monto = round((float) $data['monto'], 2);
+            if ($data['tipo_anulacion'] === 'total' && $monto !== round($saldoAnulable, 2)) {
+                throw ValidationException::withMessages(['monto' => 'El importe del XML debe coincidir con el saldo anulable para una anulación total.']);
+            }
             if ($monto <= 0 || $monto > $saldoAnulable + 0.00001) {
                 throw ValidationException::withMessages(['monto' => 'El monto de la nota de crédito supera el saldo anulable.']);
             }
@@ -65,7 +68,9 @@ class NotaCreditoService
                     throw ValidationException::withMessages(['monto' => 'La cuenta tiene pagos mayores al nuevo total. Registra primero el reembolso o ajuste correspondiente.']);
                 }
                 $comprobante->cuentaPorPagar->update(['total' => $nuevoTotal, 'estado' => $nuevoTotal <= 0 ? 'anulada' : $comprobante->cuentaPorPagar->estado]);
-                if ($nuevoTotal > 0) {
+                if ($nuevoTotal <= 0) {
+                    $comprobante->cuentaPorPagar->update(['saldo' => 0]);
+                } else {
                     $this->cxpService->recalcular($comprobante->cuentaPorPagar);
                 }
             }
@@ -78,7 +83,9 @@ class NotaCreditoService
                     throw ValidationException::withMessages(['monto' => 'La cuenta tiene cobros mayores al nuevo total. Registra primero el reembolso o ajuste correspondiente.']);
                 }
                 $comprobante->cuentaPorCobrar->update(['total' => $nuevoTotal, 'estado' => $nuevoTotal <= 0 ? 'anulada' : $comprobante->cuentaPorCobrar->estado]);
-                if ($nuevoTotal > 0) {
+                if ($nuevoTotal <= 0) {
+                    $comprobante->cuentaPorCobrar->update(['saldo' => 0]);
+                } else {
                     $this->cxcService->recalcular($comprobante->cuentaPorCobrar);
                 }
             }

@@ -57,6 +57,9 @@ class CuentaPorPagarController extends Controller
             $query->where(function ($q) use ($tipo): void {
                 $q->whereHas('comprobante', fn ($comprobante) => $comprobante->where('tipo_operacion', $tipo))
                     ->orWhereHas('cuentaOrigen.comprobante', fn ($comprobante) => $comprobante->where('tipo_operacion', $tipo));
+                if ($tipo === 'compra') {
+                    $q->orWhere(fn ($cuenta) => $cuenta->whereNull('comprobante_id')->whereNotNull('compra_id'));
+                }
             });
         }
 
@@ -182,6 +185,19 @@ class CuentaPorPagarController extends Controller
         }
 
         DB::transaction(function () use ($cuentaPorPagar, $data, $request): void {
+            $cuentaPorPagar = CuentaPorPagar::query()->lockForUpdate()->findOrFail($cuentaPorPagar->id);
+            if (in_array($cuentaPorPagar->estado, [CuentaPorPagar::ESTADO_PAGADA, CuentaPorPagar::ESTADO_ANULADA], true)) {
+                throw \Illuminate\Validation\ValidationException::withMessages(['fecha_nueva' => 'La cuenta ya está pagada o anulada.']);
+            }
+
+            // Only unissued, single-account instruments can follow this extension.
+            foreach ($cuentaPorPagar->cheques()->where('cheques.estado', 'registrado')->get() as $cheque) {
+                if ($cheque->cuentasPorPagar()->count() === 1) {
+                    \App\Models\Cheque::query()->whereKey($cheque->id)
+                        ->where('estado', 'registrado')->update(['fecha_cheque' => $data['fecha_nueva']]);
+                }
+            }
+
             $cuentaPorPagar->prorrogas()->create([
                 'fecha_anterior' => $cuentaPorPagar->fecha_vencimiento,
                 'fecha_nueva' => $data['fecha_nueva'],

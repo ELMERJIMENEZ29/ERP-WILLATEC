@@ -24,9 +24,9 @@ class EnviarAlertasCheques extends Command
         Cheque::query()
             ->with(['banco', 'proveedor', 'cuentasPorPagar.comprobante'])
             ->whereIn('estado', ['registrado', 'entregado'])
+            ->whereHas('cuentasPorPagar.compra')
             ->whereDate('fecha_cheque', '>=', $today->toDateString())
             ->whereDate('fecha_cheque', '<=', $today->copy()->addDays(7)->toDateString())
-            ->orderBy('fecha_cheque')
             ->chunkById(100, function ($cheques) use ($today, $notifications, &$sent): void {
                 foreach ($cheques as $cheque) {
                     $vencimiento = Carbon::parse($cheque->fecha_cheque)->startOfDay();

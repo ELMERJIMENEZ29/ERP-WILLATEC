@@ -234,6 +234,54 @@ test('recepcion de compra externa crea producto interno y enlaza el externo', fu
 /**
  * @return array<string, mixed>
  */
+test('dos proveedores reciben series para el mismo requerimiento sin duplicar o perder stock', function () {
+    $base = crearBaseRecepcionCompra();
+    Sanctum::actingAs($base['logistica']);
+    $base['producto']->update(['controla_series' => true]);
+    $base['compraItem']->update(['cantidad' => 2]);
+    $base['requerimientoItem']->update(['cantidad_requerida' => 3, 'cantidad_comprada' => 3]);
+
+    $segundoProveedor = Proveedor::create(['nombre' => 'Segundo proveedor', 'ruc' => '20999999992', 'activo' => true]);
+    $segundaCompra = crearCompraConfirmadaRecepcion([...$base, 'proveedor' => $segundoProveedor], 1);
+    $segundoItem = $segundaCompra->items->firstOrFail();
+    $segundoItem->update(['requerimiento_compra_item_id' => $base['requerimientoItem']->id]);
+
+    $crearRecepcion = fn (CompraItem $item) => $this->postJson("/api/compras/{$item->compra_id}/recepciones", [
+        'items' => [[
+            'compra_item_id' => $item->id,
+            'producto_id' => $base['producto']->id,
+            'cantidad' => 1,
+            'costo_unitario_provisional' => 100,
+        ]],
+    ])->assertCreated();
+
+    $confirmar = fn ($recepcion, string $serie) => $this->patchJson("/api/recepciones-compra/{$recepcion->json('id')}/confirmar", [
+        'items' => [['recepcion_item_id' => $recepcion->json('items.0.id'), 'series' => [$serie]]],
+    ]);
+
+    $primera = $crearRecepcion($base['compraItem']);
+    $confirmar($primera, 'SER-MULTI-001')->assertOk();
+    $confirmar($primera, 'SER-MULTI-001')->assertOk();
+    $confirmar($crearRecepcion($base['compraItem']), 'SER-MULTI-002')->assertOk();
+
+    $tercera = $crearRecepcion($segundoItem);
+    $confirmar($tercera, 'SER-MULTI-001')->assertUnprocessable();
+    expect((float) $base['producto']->fresh()->stock_actual)->toBe(2.0);
+    expect((float) $segundoItem->fresh()->cantidad_recibida)->toBe(0.0);
+    $confirmar($tercera, 'SER-MULTI-003')->assertOk();
+
+    // Until a compensating movement exists, cancellation must preserve Kardex.
+    $this->patchJson("/api/recepciones-compra/{$primera->json('id')}/cancelar")->assertUnprocessable();
+    expect((float) $base['producto']->fresh()->stock_actual)->toBe(3.0);
+    expect((float) $base['requerimientoItem']->fresh()->cantidad_recibida)->toBe(3.0);
+    expect((float) $base['compraItem']->fresh()->cantidad_recibida)->toBe(2.0);
+    expect((float) $segundoItem->fresh()->cantidad_recibida)->toBe(1.0);
+    expect(InventarioMovimiento::query()->where('referencia_tipo', 'recepcion_compra')->count())->toBe(3);
+    expect(ProductoSerie::query()->where('producto_id', $base['producto']->id)
+        ->where('estado', ProductoSerie::ESTADO_DISPONIBLE)->orderBy('serie')->pluck('serie')->all())
+        ->toBe(['SER-MULTI-001', 'SER-MULTI-002', 'SER-MULTI-003']);
+});
+
 function crearBaseRecepcionCompra(): array
 {
     test()->seed(RoleSeeder::class);

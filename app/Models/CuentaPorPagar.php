@@ -26,7 +26,7 @@ class CuentaPorPagar extends Model
 
     protected $table = 'cuentas_por_pagar';
 
-    protected $appends = ['fecha_vencimiento_origen', 'dias_retraso'];
+    protected $appends = ['fecha_vencimiento_origen', 'dias_retraso', 'calendario_cuotas'];
 
     protected $fillable = [
         'comprobante_id',
@@ -152,5 +152,31 @@ class CuentaPorPagar extends Model
         $fecha = $this->fecha_estimada_pago ?: $this->fecha_vencimiento ?: now();
 
         return $fecha->isPast() ? $fecha->diffInDays(now()->startOfDay()) : 0;
+    }
+
+    public function getCalendarioCuotasAttribute(): array
+    {
+        $cantidad = (int) $this->numero_cuotas;
+        if ($this->tipo_cuenta !== 'devolucion' || $cantidad < 1 || ! $this->fecha_vencimiento) {
+            return [];
+        }
+
+        $total = (int) round((float) $this->total * 100);
+        $pagado = (int) round((float) $this->monto_pagado * 100);
+        $base = intdiv($total, $cantidad);
+        $cuotas = [];
+        for ($indice = 0; $indice < $cantidad; $indice++) {
+            $importe = $base + ($indice < $total % $cantidad ? 1 : 0);
+            $aplicado = min($pagado, $importe);
+            $pagado -= $aplicado;
+            $cuotas[] = [
+                'numero' => $indice + 1,
+                'vencimiento' => $this->fecha_vencimiento->copy()->addMonthsNoOverflow($indice)->toDateString(),
+                'importe' => $importe / 100,
+                'saldo' => $this->estado === self::ESTADO_ANULADA ? 0 : ($importe - $aplicado) / 100,
+            ];
+        }
+
+        return $cuotas;
     }
 }
