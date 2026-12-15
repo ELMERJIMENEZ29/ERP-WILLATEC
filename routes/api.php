@@ -1,8 +1,9 @@
-﻿<?php
+<?php
 
 use App\Http\Controllers\Api\AuditoriaController;
 use App\Http\Controllers\Api\AuthController;
 use App\Http\Controllers\Api\ClienteController;
+use App\Http\Controllers\Api\CapacitacionController;
 use App\Http\Controllers\Api\CotizacionController;
 use App\Http\Controllers\Api\EmpresaConfiguracionController;
 use App\Http\Controllers\Api\HostingController;
@@ -37,6 +38,10 @@ function permissionCatalog(): array
         ['key' => 'superadmin', 'module' => 'Administracion', 'label' => 'Control total', 'description' => 'Permisos reservados del superadministrador.'],
         ['key' => 'auditoria', 'module' => 'Administracion', 'label' => 'Auditoria', 'description' => 'Revision de eventos y trazabilidad.'],
         ['key' => 'dashboard', 'module' => 'General', 'label' => 'Dashboard', 'description' => 'Panel principal del sistema.'],
+        ['key' => 'capacitacion.ver', 'module' => 'Centro de Capacitacion', 'label' => 'Ver capacitacion', 'description' => 'Consultar tutoriales del ERP.'],
+        ['key' => 'capacitacion.crear', 'module' => 'Centro de Capacitacion', 'parent' => 'capacitacion.ver', 'label' => 'Crear tutoriales', 'description' => 'Registrar videos de capacitacion.'],
+        ['key' => 'capacitacion.editar', 'module' => 'Centro de Capacitacion', 'parent' => 'capacitacion.ver', 'label' => 'Editar tutoriales', 'description' => 'Actualizar tutoriales propios.'],
+        ['key' => 'capacitacion.eliminar', 'module' => 'Centro de Capacitacion', 'parent' => 'capacitacion.ver', 'label' => 'Eliminar tutoriales', 'description' => 'Eliminar tutoriales propios.'],
         ['key' => 'productos', 'module' => 'Productos', 'label' => 'Ver productos', 'description' => 'Acceso al modulo de productos.'],
         ['key' => 'productos.crear', 'module' => 'Productos', 'parent' => 'productos', 'label' => 'Crear productos', 'description' => 'Registrar productos nuevos.'],
         ['key' => 'productos.editar', 'module' => 'Productos', 'parent' => 'productos', 'label' => 'Editar productos', 'description' => 'Modificar datos de productos.'],
@@ -151,6 +156,17 @@ Route::post('/two-factor/challenge', [AuthController::class, 'twoFactorChallenge
     ->middleware('throttle:5,1');
 
 Route::middleware(['auth:sanctum', 'token.idle'])->group(function () {
+
+    Route::prefix('capacitacion')->group(function () {
+        Route::get('/videos', [CapacitacionController::class, 'index']);
+        Route::post('/videos/upload-chunk', [CapacitacionController::class, 'uploadChunk'])->middleware('permission:capacitacion.crear|capacitacion.editar');
+        Route::get('/procesos', [CapacitacionController::class, 'processes']);
+        Route::get('/procesos/{key}/videos', [CapacitacionController::class, 'processVideos']);
+        Route::get('/videos/{video}/stream', [CapacitacionController::class, 'stream']);
+        Route::post('/videos', [CapacitacionController::class, 'store'])->middleware('permission:capacitacion.crear');
+        Route::patch('/videos/{video}', [CapacitacionController::class, 'update'])->middleware('permission:capacitacion.editar');
+        Route::delete('/videos/{video}', [CapacitacionController::class, 'destroy'])->middleware('permission:capacitacion.eliminar');
+    });
 
     Route::post('/two-factor/enable', [TwoFactorController::class, 'enable']);
     Route::get('/two-factor/qr', [TwoFactorController::class, 'qr']);
