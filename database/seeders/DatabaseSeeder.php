@@ -38,6 +38,7 @@ class DatabaseSeeder extends Seeder
             ConsolidateRolePermissionsV8Seeder::class,
             ConsolidateRolePermissionsV9Seeder::class,
             ConsolidateRolePermissionsV10Seeder::class,
+            CapacitacionPermissionSeeder::class,
             EstadoCotizacionItemSeeder::class,
             PlataformaSeeder::class,
             MonedaSeeder::class,
