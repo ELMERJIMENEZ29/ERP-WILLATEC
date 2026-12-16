@@ -103,6 +103,9 @@ class ChequeController extends Controller
                 if ($cuenta->cheques()->whereIn('cheques.estado', ['registrado', 'entregado'])->exists()) {
                     throw ValidationException::withMessages(['aplicaciones' => 'Una de las cuentas ya tiene un cheque pendiente.']);
                 }
+                if ($cuenta->cuotas_explicitas) {
+                    throw ValidationException::withMessages(['aplicaciones' => 'Esta cuenta requiere una asignación explícita a cuotas.']);
+                }
                 $filas[] = [
                     'compra_id' => $cuenta->compra_id,
                     'cuenta_por_pagar_id' => $cuenta->id,

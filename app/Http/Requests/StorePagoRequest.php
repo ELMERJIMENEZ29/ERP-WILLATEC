@@ -14,6 +14,9 @@ class StorePagoRequest extends FormRequest
     public function rules(): array
     {
         return [
+            'asignaciones_cuotas' => ['sometimes', 'array', 'max:120'],
+            'asignaciones_cuotas.*.cuota' => ['required', 'integer', 'min:1', 'distinct'],
+            'asignaciones_cuotas.*.monto' => ['required', 'numeric', 'gt:0', 'decimal:0,2'],
             'fecha_pago' => ['nullable', 'date'],
             'monto' => ['required', 'numeric', 'gt:0'],
             'moneda_id' => ['nullable', 'integer', 'exists:monedas,id'],

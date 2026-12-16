@@ -17,6 +17,7 @@ test('preview xml parsea factura ubl y sugiere compra por company ruc receptor',
 
     $contabilidad = User::factory()->create();
     $contabilidad->assignRole('contabilidad');
+    $contabilidad->givePermissionTo(\Spatie\Permission\Models\Permission::findOrCreate('contabilidad.comprobantes', 'web'));
 
     Sanctum::actingAs($contabilidad);
 
@@ -59,6 +60,7 @@ test('preview xml sugiere venta cuando company ruc es emisor y detecta duplicado
 
     $contabilidad = User::factory()->create();
     $contabilidad->assignRole('contabilidad');
+    $contabilidad->givePermissionTo(\Spatie\Permission\Models\Permission::findOrCreate('contabilidad.comprobantes', 'web'));
 
     Sanctum::actingAs($contabilidad);
 
@@ -101,6 +103,7 @@ test('preview reconoce ruc y moneda en variantes ubl alternativas', function () 
 
     $contabilidad = User::factory()->create();
     $contabilidad->assignRole('contabilidad');
+    $contabilidad->givePermissionTo(\Spatie\Permission\Models\Permission::findOrCreate('contabilidad.comprobantes', 'web'));
     Sanctum::actingAs($contabilidad);
 
     $xml = str_replace(

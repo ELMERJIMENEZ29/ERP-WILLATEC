@@ -56,6 +56,9 @@ class CuentaPorCobrarService
                 'detraccion_monto_programado' => $comprobante->detraccion_monto_original ?? 0,
                 'estado_operativo' => 'por_validar_factura',
                 'estado' => CuentaPorCobrar::ESTADO_PENDIENTE,
+                'entidad_estado' => (bool) ($data['entidad_estado'] ?? false),
+                'cobranza_automatica' => empty($data['entidad_estado']) && ! empty($data['cobranza_automatica']),
+                'correo_cobranza' => empty($data['entidad_estado']) ? ($data['correo_cobranza'] ?? null) : null,
                 'observacion' => $data['observacion'] ?? null,
                 'creado_por' => $userId,
             ]);
@@ -90,7 +93,8 @@ class CuentaPorCobrarService
                 if ($cobroExistente) {
                     if (
                         (int) $cobroExistente->cuenta_por_cobrar_id !== (int) $cuenta->id ||
-                        abs((float) $cobroExistente->monto - round((float) $data['monto'], 2)) > 0.00001
+                        abs((float) $cobroExistente->monto - round((float) $data['monto'], 2)) > 0.00001 ||
+                        CuotasFinancieras::normalizar($cobroExistente->asignaciones_cuotas ?? []) !== CuotasFinancieras::normalizar($data['asignaciones_cuotas'] ?? [])
                     ) {
                         throw ValidationException::withMessages([
                             'idempotency_key' => 'La clave de idempotencia ya fue usada para otra operación.',
@@ -116,7 +120,9 @@ class CuentaPorCobrarService
                 ]);
             }
 
+            $asignaciones = CuotasFinancieras::validar($cuenta, $data['asignaciones_cuotas'] ?? [], $montoCuenta);
             Cobro::create([
+                'asignaciones_cuotas' => $asignaciones ?: null,
                 'cuenta_por_cobrar_id' => $cuenta->id,
                 'fecha_cobro' => $data['fecha_cobro'] ?? now()->toDateString(),
                 'monto' => $monto,
@@ -149,6 +155,9 @@ class CuentaPorCobrarService
                 ->findOrFail($cobro->cuenta_por_cobrar_id);
 
             if ($cobro->estado !== Cobro::ESTADO_ANULADO) {
+                if ($cuenta->cuotas_explicitas && ! $cobro->asignaciones_cuotas) {
+                    throw ValidationException::withMessages(['cuotas' => 'El movimiento es anterior al cronograma. Reconcilia el cronograma antes de anularlo.']);
+                }
                 $cobro->estado = Cobro::ESTADO_ANULADO;
                 $cobro->save();
             }

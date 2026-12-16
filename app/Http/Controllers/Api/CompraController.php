@@ -109,8 +109,7 @@ class CompraController extends Controller
     public function show(
         Compra $compra
     ): JsonResponse {
-        return response()->json(
-            $compra->load([
+        $compra->load([
                 'proveedor',
                 'moneda',
                 'ocEmitida',
@@ -122,8 +121,21 @@ class CompraController extends Controller
                 'items.productoExterno',
                 'items.moneda',
                 'items.ocEmitidaItem',
-            ])
-        );
+                'recepciones:id,compra_id,numero,estado,fecha_recepcion',
+            ]);
+
+        if (request()->user()->can('contabilidad') || request()->user()->can('contabilidad.comprobantes')) {
+            $compra->load('comprobantes:id,compra_id,tipo_operacion,tipo_comprobante,serie,numero,total,moneda_id,estado');
+            $facturas = $compra->comprobantes->where('tipo_operacion', 'compra')->where('estado', 'registrado');
+            $monedaConsistente = $compra->moneda_id && $facturas->every(fn ($factura) => $factura->moneda_id === $compra->moneda_id);
+            $ajustes = $compra->comprobantes->where('tipo_operacion', 'compra')->where('estado', 'parcialmente_anulado')->isNotEmpty();
+            $facturado = $monedaConsistente && ! $ajustes ? round((float) $facturas->sum('total'), 2) : null;
+            $compra->setAttribute('total_facturado', $facturado);
+            $compra->setAttribute('pendiente_facturacion_estimado', $facturado !== null && $compra->total_estimado !== null
+                ? max(0, round((float) $compra->total_estimado - $facturado, 2)) : null);
+        }
+
+        return response()->json($compra);
     }
 
     public function confirmar(

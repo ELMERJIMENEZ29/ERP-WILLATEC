@@ -59,6 +59,11 @@ class NotaCreditoService
             }
 
             $nuevoTotal = max(round((float) $comprobante->total - $creditoPrevio - $monto, 2), 0);
+            foreach ([$comprobante->cuentaPorPagar(), $comprobante->cuentaPorCobrar()] as $relacion) {
+                if ($relacion->lockForUpdate()->first()?->cuotas_explicitas) {
+                    throw ValidationException::withMessages(['cuotas' => 'Esta nota requiere conciliar el cronograma de cuotas antes de modificar el total.']);
+                }
+            }
             if ($comprobante->cuentaPorPagar) {
                 $pagado = (float) $comprobante->cuentaPorPagar->pagos->where('estado', 'registrado')->sum('monto_moneda_cuenta');
                 if ($pagado <= 0) {

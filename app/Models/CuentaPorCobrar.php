@@ -34,6 +34,9 @@ class CuentaPorCobrar extends Model
         'cliente_id',
         'moneda_id',
         'fecha_emision',
+        'correo_cobranza',
+        'entidad_estado',
+        'cobranza_automatica',
         'fecha_vencimiento',
         'fecha_estimada_pago',
         'total',
@@ -52,7 +55,10 @@ class CuentaPorCobrar extends Model
     protected function casts(): array
     {
         return [
+            'cuotas_explicitas' => 'array',
             'fecha_emision' => 'date:Y-m-d',
+            'entidad_estado' => 'boolean',
+            'cobranza_automatica' => 'boolean',
             'fecha_vencimiento' => 'date:Y-m-d',
             'fecha_estimada_pago' => 'date:Y-m-d',
             'detraccion_fecha_programada' => 'date:Y-m-d',

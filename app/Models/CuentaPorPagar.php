@@ -59,6 +59,7 @@ class CuentaPorPagar extends Model
     protected function casts(): array
     {
         return [
+            'cuotas_explicitas' => 'array',
             'fecha_emision' => 'date:Y-m-d',
             'fecha_vencimiento' => 'date:Y-m-d',
             'fecha_estimada_pago' => 'date:Y-m-d',
@@ -162,18 +163,15 @@ class CuentaPorPagar extends Model
         }
 
         $total = (int) round((float) $this->total * 100);
-        $pagado = (int) round((float) $this->monto_pagado * 100);
         $base = intdiv($total, $cantidad);
         $cuotas = [];
         for ($indice = 0; $indice < $cantidad; $indice++) {
             $importe = $base + ($indice < $total % $cantidad ? 1 : 0);
-            $aplicado = min($pagado, $importe);
-            $pagado -= $aplicado;
             $cuotas[] = [
                 'numero' => $indice + 1,
                 'vencimiento' => $this->fecha_vencimiento->copy()->addMonthsNoOverflow($indice)->toDateString(),
                 'importe' => $importe / 100,
-                'saldo' => $this->estado === self::ESTADO_ANULADA ? 0 : ($importe - $aplicado) / 100,
+                'saldo' => null,
             ];
         }
 

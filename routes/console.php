@@ -32,3 +32,14 @@ Schedule::command('cheques:enviar-alertas')
     ->dailyAt('09:00')
     ->timezone('America/Lima')
     ->withoutOverlapping();
+
+Artisan::command('cobranza:enviar-recordatorios', function () {
+    $servicio = app(\App\Services\ComunicacionesCobranzaService::class);
+    $servicio->detectarAbandonados();
+    if (! config('contabilidad.enviar_correos')) {
+        $this->info('Envíos financieros deshabilitados.');
+        return;
+    }
+    \App\Models\CuentaPorCobrar::query()->where('cobranza_automatica', true)
+        ->where('saldo', '>', 0)->eachById(fn ($cuenta) => $servicio->procesar($cuenta->id));
+})->dailyAt('10:00')->timezone('America/Lima')->withoutOverlapping();

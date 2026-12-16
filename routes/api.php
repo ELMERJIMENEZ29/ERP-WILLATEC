@@ -8,6 +8,9 @@ use App\Http\Controllers\Api\ClienteController;
 use App\Http\Controllers\Api\CapacitacionController;
 use App\Http\Controllers\Api\CompraController;
 use App\Http\Controllers\Api\ComprobanteController;
+use App\Http\Controllers\Api\EstimacionSunatController;
+use App\Http\Controllers\Api\TransferenciaComprobanteController;
+use App\Http\Controllers\Api\ConstanciaFinancieraController;
 use App\Http\Controllers\Api\CotizacionController;
 use App\Http\Controllers\Api\CuentaPorCobrarController;
 use App\Http\Controllers\Api\CuentaPorPagarController;
@@ -107,6 +110,7 @@ if (! function_exists('permissionCatalog')) {
             ['key' => 'contabilidad.cheques', 'module' => 'Contabilidad', 'parent' => 'contabilidad', 'label' => 'Gestionar cheques', 'description' => 'Registrar, entregar, cobrar y adjuntar evidencia de cheques.'],
             ['key' => 'contabilidad.bancos', 'module' => 'Contabilidad', 'parent' => 'contabilidad', 'label' => 'Gestionar bancos', 'description' => 'Agregar y administrar bancos para cheques.'],
             ['key' => 'contabilidad.comprobantes', 'module' => 'Contabilidad', 'parent' => 'contabilidad', 'label' => 'Gestionar comprobantes', 'description' => 'Registrar, consultar y anular comprobantes.'],
+            ['key' => 'contabilidad.comprobantes.transferencias.aprobar', 'module' => 'Contabilidad', 'parent' => 'contabilidad.comprobantes', 'label' => 'Resolver transferencias', 'description' => 'Aprobar o rechazar reclasificaciones contables.'],
             ['key' => 'contabilidad.cxp', 'module' => 'Contabilidad', 'parent' => 'contabilidad', 'label' => 'Gestionar cuentas por pagar', 'description' => 'Consultar cuentas por pagar y su trazabilidad.'],
             ['key' => 'contabilidad.cxp.pagos', 'module' => 'Contabilidad', 'parent' => 'contabilidad.cxp', 'label' => 'Registrar pagos CxP', 'description' => 'Registrar y anular pagos de cuentas por pagar.'],
             ['key' => 'contabilidad.cxc', 'module' => 'Contabilidad', 'parent' => 'contabilidad', 'label' => 'Gestionar cuentas por cobrar', 'description' => 'Consultar cuentas por cobrar y su trazabilidad.'],
@@ -368,13 +372,13 @@ Route::middleware(['auth:sanctum', 'token.idle'])->group(function () {
     Route::get('/auditoria', [AuditoriaController::class, 'index'])
         ->middleware('permission:auditoria');
 
-    Route::get('/inventario/movimientos', [InventarioController::class, 'indexMovimientos'])
+    Route::get('/inventario/movimientos', [InventarioController::class, 'indexMovimientos'])->middleware(\App\Http\Middleware\OcultarDatosFinancierosLogisticos::class)
         ->middleware('permission:inventario');
 
-    Route::post('/inventario/movimientos/{movimiento}/documento', [InventarioController::class, 'actualizarDocumento'])
+    Route::post('/inventario/movimientos/{movimiento}/documento', [InventarioController::class, 'actualizarDocumento'])->middleware(\App\Http\Middleware\OcultarDatosFinancierosLogisticos::class)
         ->middleware('permission:inventario');
 
-    Route::post('/inventario/movimientos/{movimiento}/revertir', [InventarioController::class, 'revertirSalida'])
+    Route::post('/inventario/movimientos/{movimiento}/revertir', [InventarioController::class, 'revertirSalida'])->middleware(\App\Http\Middleware\OcultarDatosFinancierosLogisticos::class)
         ->middleware('permission:inventario.kardex_revertir|inventario.kardex_salida');
 
     Route::get('/proveedores', [ProveedorController::class, 'index'])
@@ -392,12 +396,12 @@ Route::prefix('productos')->middleware(['auth:sanctum', 'token.idle'])->group(fu
     Route::get('/', [ProductoController::class, 'index'])->middleware('permission:productos');
     Route::get('/sku-normalizacion/preview', [ProductoSkuController::class, 'preview'])->middleware('permission:productos.normalizar_sku');
     Route::post('/sku-normalizacion/apply', [ProductoSkuController::class, 'apply'])->middleware('permission:productos.normalizar_sku');
-    Route::get('/{producto}/inventario', [InventarioController::class, 'show'])->middleware('permission:inventario.consultar');
-    Route::get('/{producto}/movimientos', [InventarioController::class, 'movimientos'])->middleware('permission:inventario.consultar');
-    Route::post('/{producto}/ajustar-stock', [InventarioController::class, 'ajustarStock'])->middleware('permission:inventario.ajustar');
-    Route::post('/{producto}/registrar-entrada', [InventarioController::class, 'registrarEntrada'])->middleware('permission:inventario.kardex_entrada');
-    Route::post('/{producto}/registrar-salida', [InventarioController::class, 'registrarSalida'])->middleware('permission:inventario.kardex_salida');
-    Route::post('/registrar-salida-partner', [InventarioController::class, 'registrarSalidaPartner'])->middleware('permission:inventario.kardex_salida');
+    Route::get('/{producto}/inventario', [InventarioController::class, 'show'])->middleware([\App\Http\Middleware\OcultarDatosFinancierosLogisticos::class, 'permission:inventario.consultar']);
+    Route::get('/{producto}/movimientos', [InventarioController::class, 'movimientos'])->middleware([\App\Http\Middleware\OcultarDatosFinancierosLogisticos::class, 'permission:inventario.consultar']);
+    Route::post('/{producto}/ajustar-stock', [InventarioController::class, 'ajustarStock'])->middleware([\App\Http\Middleware\OcultarDatosFinancierosLogisticos::class, 'permission:inventario.ajustar']);
+    Route::post('/{producto}/registrar-entrada', [InventarioController::class, 'registrarEntrada'])->middleware([\App\Http\Middleware\OcultarDatosFinancierosLogisticos::class, 'permission:inventario.kardex_entrada']);
+    Route::post('/{producto}/registrar-salida', [InventarioController::class, 'registrarSalida'])->middleware([\App\Http\Middleware\OcultarDatosFinancierosLogisticos::class, 'permission:inventario.kardex_salida']);
+    Route::post('/registrar-salida-partner', [InventarioController::class, 'registrarSalidaPartner'])->middleware([\App\Http\Middleware\OcultarDatosFinancierosLogisticos::class, 'permission:inventario.kardex_salida']);
     Route::get('/{producto}/historial-cotizaciones', [ProductoController::class, 'historialCotizaciones'])->middleware('permission:productos');
     Route::get('/{id}', [ProductoController::class, 'show'])->middleware('permission:productos');
 
@@ -580,7 +584,7 @@ Route::prefix('cotizaciones')->middleware(['auth:sanctum', 'token.idle'])->group
         ->middleware('permission:cotizaciones.costos');
 });
 
-Route::prefix('oc-recibidas')->middleware(['auth:sanctum', 'token.idle'])->group(function () {
+Route::prefix('oc-recibidas')->middleware(['auth:sanctum', 'token.idle', \App\Http\Middleware\OcultarDatosFinancierosLogisticos::class])->group(function () {
     Route::get('/', [OcRecibidaController::class, 'index'])->middleware('permission:ordenes_compra.consultar');
     Route::post('/', [OcRecibidaController::class, 'store'])->middleware('permission:ordenes_compra.crear');
     Route::get('/{ocRecibida}', [OcRecibidaController::class, 'show'])->middleware('permission:ordenes_compra.consultar');
@@ -597,7 +601,9 @@ Route::prefix('oc-recibidas')->middleware(['auth:sanctum', 'token.idle'])->group
     Route::post('/{ocRecibida}/requerimientos/generar', [RequerimientoCompraController::class, 'generarDesdeOc'])->middleware('permission:ordenes_compra.requerimientos');
 });
 
-Route::prefix('oc-atenciones')->middleware(['auth:sanctum', 'token.idle'])->group(function () {
+Route::prefix('oc-atenciones')->middleware(['auth:sanctum', 'token.idle', \App\Http\Middleware\OcultarDatosFinancierosLogisticos::class])->group(function () {
+    Route::get('/{ocAtencion}/evidencia', [OcAtencionController::class, 'evidencia'])
+        ->middleware('permission:ordenes_compra.consultar|ordenes_compra.atenciones|ordenes_compra');
     Route::get('/{ocAtencion}', [OcAtencionController::class, 'show'])->middleware('permission:ordenes_compra.atenciones');
     Route::patch('/{ocAtencion}/confirmar', [OcAtencionController::class, 'confirmar'])->middleware('permission:ordenes_compra.atenciones');
     Route::patch('/{ocAtencion}/cancelar', [OcAtencionController::class, 'cancelar'])->middleware('permission:ordenes_compra.atenciones');
@@ -615,7 +621,7 @@ Route::prefix('solicitudes-sobrecompra')->middleware(['auth:sanctum', 'token.idl
     Route::patch('/{solicitud}/resolver', [SolicitudSobrecompraController::class, 'resolve']);
 });
 
-Route::prefix('compras')->middleware(['auth:sanctum', 'token.idle'])->group(function () {
+Route::prefix('compras')->middleware(['auth:sanctum', 'token.idle', \App\Http\Middleware\OcultarDatosFinancierosLogisticos::class])->group(function () {
 
     // Lectura
     Route::get('/', [CompraController::class, 'index'])
@@ -638,7 +644,7 @@ Route::prefix('compras')->middleware(['auth:sanctum', 'token.idle'])->group(func
         ->middleware('role:superadmin|admin|logistica|ventas');
 });
 
-Route::prefix('recepciones-compra')->middleware(['auth:sanctum', 'token.idle'])->group(function () {
+Route::prefix('recepciones-compra')->middleware(['auth:sanctum', 'token.idle', \App\Http\Middleware\OcultarDatosFinancierosLogisticos::class])->group(function () {
     Route::get('/', [RecepcionCompraController::class, 'index'])
         ->middleware('role:superadmin|admin|logistica|contabilidad|ventas');
 
@@ -652,7 +658,15 @@ Route::prefix('recepciones-compra')->middleware(['auth:sanctum', 'token.idle'])-
         ->middleware('role:superadmin|admin|logistica|ventas');
 });
 
+Route::get('/contabilidad/estimacion-sunat', EstimacionSunatController::class)
+    ->middleware(['auth:sanctum', 'token.idle', 'permission:contabilidad']);
+
 Route::prefix('contabilidad/comprobantes')->middleware(['auth:sanctum', 'token.idle'])->group(function () {
+    Route::middleware('permission:contabilidad.comprobantes|contabilidad|contabilidad.comprobantes.transferencias.aprobar')->group(function () {
+        Route::get('/{comprobante}/transferencias', [TransferenciaComprobanteController::class, 'index']);
+        Route::post('/{comprobante}/transferencias', [TransferenciaComprobanteController::class, 'store']);
+        Route::patch('/{comprobante}/transferencias/{solicitud}', [TransferenciaComprobanteController::class, 'resolver'])->whereNumber('solicitud');
+    });
     Route::get('/', [ComprobanteController::class, 'index'])
         ->middleware('permission:contabilidad.comprobantes|contabilidad');
 
@@ -666,6 +680,9 @@ Route::prefix('contabilidad/comprobantes')->middleware(['auth:sanctum', 'token.i
         ->middleware('permission:contabilidad.comprobantes|contabilidad');
 
     Route::get('/{comprobante}', [ComprobanteController::class, 'show'])
+        ->middleware('permission:contabilidad.comprobantes|contabilidad');
+
+    Route::patch('/{comprobante}/vencimiento', [ComprobanteController::class, 'definirVencimiento'])
         ->middleware('permission:contabilidad.comprobantes|contabilidad');
 
     Route::patch('/{comprobante}/anular', [ComprobanteController::class, 'anular'])
@@ -683,6 +700,13 @@ Route::prefix('contabilidad/comprobantes')->middleware(['auth:sanctum', 'token.i
 
 Route::get('/operaciones/alertas', [AlertaOperativaController::class, 'index'])
     ->middleware(['auth:sanctum', 'token.idle', 'permission:contabilidad.alertas|compras']);
+
+Route::match(['get', 'post'], '/contabilidad/cuentas-por-pagar/{cuenta}/cuotas', \App\Http\Controllers\Api\CuotasFinancierasController::class)
+    ->whereNumber('cuenta')->name('cuotas.pagar')
+    ->middleware(['auth:sanctum', 'token.idle', 'permission:contabilidad.cxp|contabilidad']);
+Route::match(['get', 'post'], '/contabilidad/cuentas-por-cobrar/{cuenta}/cuotas', \App\Http\Controllers\Api\CuotasFinancierasController::class)
+    ->whereNumber('cuenta')->name('cuotas.cobrar')
+    ->middleware(['auth:sanctum', 'token.idle', 'permission:contabilidad.cxc|contabilidad']);
 
 Route::prefix('contabilidad/cuentas-por-pagar')->middleware(['auth:sanctum', 'token.idle'])->group(function () {
     Route::get('/', [CuentaPorPagarController::class, 'index'])
@@ -706,6 +730,14 @@ Route::prefix('contabilidad/cuentas-por-pagar')->middleware(['auth:sanctum', 'to
 
 Route::patch('/contabilidad/pagos/{pago}/anular', [CuentaPorPagarController::class, 'anularPago'])
     ->middleware(['auth:sanctum', 'token.idle', 'permission:contabilidad.cxp.pagos|contabilidad.cxp|contabilidad']);
+
+Route::match(['get', 'post'], '/contabilidad/pagos/{movimiento}/constancia', [ConstanciaFinancieraController::class, 'handle'])
+    ->whereNumber('movimiento')->name('constancias.pagos')
+    ->middleware(['auth:sanctum', 'token.idle', 'permission:contabilidad.cxp|contabilidad']);
+
+Route::match(['get', 'post'], '/contabilidad/cobros/{movimiento}/constancia', [ConstanciaFinancieraController::class, 'handle'])
+    ->whereNumber('movimiento')->name('constancias.cobros')
+    ->middleware(['auth:sanctum', 'token.idle', 'permission:contabilidad.cxc|contabilidad']);
 
 Route::prefix('contabilidad/cheques')->middleware(['auth:sanctum', 'token.idle'])->group(function () {
     Route::get('/bancos', [ChequeController::class, 'bancos'])->middleware('permission:contabilidad.cheques');
@@ -735,10 +767,17 @@ Route::prefix('contabilidad/cuentas-por-cobrar')->middleware(['auth:sanctum', 't
         ->middleware('permission:contabilidad.cxc|contabilidad');
 });
 
+Route::middleware(['auth:sanctum', 'token.idle', 'permission:contabilidad.cxc|contabilidad'])
+    ->prefix('contabilidad/cuentas-por-cobrar/{cuentaPorCobrar}')->group(function () {
+        Route::patch('/cobranza', [CuentaPorCobrarController::class, 'configurarCobranza']);
+        Route::get('/comunicaciones', [CuentaPorCobrarController::class, 'comunicaciones']);
+        Route::patch('/comunicaciones/{comunicacion}', [CuentaPorCobrarController::class, 'conciliarComunicacion'])->whereNumber('comunicacion');
+    });
+
 Route::patch('/contabilidad/cobros/{cobro}/anular', [CuentaPorCobrarController::class, 'anularCobro'])
     ->middleware(['auth:sanctum', 'token.idle', 'role:superadmin|admin|contabilidad']);
 
-Route::prefix('oc-emitidas')->middleware(['auth:sanctum', 'token.idle'])->group(function () {
+Route::prefix('oc-emitidas')->middleware(['auth:sanctum', 'token.idle', \App\Http\Middleware\OcultarDatosFinancierosLogisticos::class])->group(function () {
     Route::get('/', [OcEmitidaController::class, 'index'])->middleware('permission:ordenes_compra.consultar');
     Route::post('/', [OcEmitidaController::class, 'store'])->middleware('permission:ordenes_compra.emitir');
     Route::get('/{ocEmitida}', [OcEmitidaController::class, 'show'])->middleware('permission:ordenes_compra.consultar');

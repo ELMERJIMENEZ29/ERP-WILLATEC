@@ -17,6 +17,7 @@ class Pago extends Model
     public const ESTADO_ANULADO = 'anulado';
 
     protected $fillable = [
+        'asignaciones_cuotas',
         'cuenta_por_pagar_id',
         'fecha_pago',
         'monto',
@@ -37,6 +38,7 @@ class Pago extends Model
     protected function casts(): array
     {
         return [
+            'asignaciones_cuotas' => 'array',
             'fecha_pago' => 'date:Y-m-d',
             'monto' => 'decimal:2',
             'tipo_cambio' => 'decimal:6',

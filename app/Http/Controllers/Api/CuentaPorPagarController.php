@@ -48,6 +48,14 @@ class CuentaPorPagarController extends Controller
             ])
             ->latest('id');
 
+        $periodo = $request->validate(['anio' => ['nullable', 'integer', 'between:1900,9999'], 'mes' => ['nullable', 'integer', 'between:1,12']]);
+        if (isset($periodo['anio'])) {
+            $query->whereYear('fecha_emision', $periodo['anio']);
+        }
+        if (isset($periodo['mes'])) {
+            $query->whereMonth('fecha_emision', $periodo['mes']);
+        }
+
         if ($request->filled('estado')) {
             $query->where('estado', $request->string('estado'));
         }

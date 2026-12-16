@@ -24,7 +24,7 @@ class ComprobanteService
                 $data['moneda_id'] ??= $compra->moneda_id;
             }
 
-            if (empty($data['fecha_vencimiento'])) {
+            if (empty($data['fecha_vencimiento']) && ($data['fecha_vencimiento_origen'] ?? null) !== 'pendiente') {
                 $data['fecha_vencimiento'] = $data['fecha_emision'] ?? now()->toDateString();
                 $data['fecha_vencimiento_origen'] = 'contado';
             }

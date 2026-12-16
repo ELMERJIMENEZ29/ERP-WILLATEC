@@ -59,6 +59,14 @@ class OcAtencionController extends Controller
         ]);
     }
 
+    public function evidencia(OcAtencion $ocAtencion)
+    {
+        $storage = \Illuminate\Support\Facades\Storage::disk('local');
+        abort_unless($ocAtencion->evidencia_entrega_path && $storage->exists($ocAtencion->evidencia_entrega_path), 404);
+
+        return $storage->download($ocAtencion->evidencia_entrega_path);
+    }
+
     public function confirmar(ConfirmarOcAtencionRequest $request, OcAtencion $ocAtencion, OcAtencionService $service)
     {
         $atencion = $service->confirmar($ocAtencion, $request->validated(), $request);

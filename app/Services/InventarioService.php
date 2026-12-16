@@ -624,6 +624,12 @@ class InventarioService
     private function programarSincronizacionWooCommerce(int $productoId): void
     {
         DB::afterCommit(function () use ($productoId): void {
+            try {
+                app(DisponibilidadOcService::class)->evaluarPorProducto($productoId);
+            } catch (\Throwable $error) {
+                report($error);
+            }
+
             $producto = Producto::query()
                 ->with('woocommerceProducto')
                 ->find($productoId);

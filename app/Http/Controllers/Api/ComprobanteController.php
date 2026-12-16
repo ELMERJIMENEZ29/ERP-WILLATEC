@@ -48,6 +48,13 @@ class ComprobanteController extends Controller
             $query->where('estado', $request->string('estado'));
         }
 
+        if ($request->boolean('transferencia_pendiente')) {
+            $query->whereExists(fn ($solicitudes) => $solicitudes->selectRaw('1')
+                ->from('transferencias_comprobantes')
+                ->whereColumn('transferencias_comprobantes.comprobante_id', 'comprobantes.id')
+                ->where('transferencias_comprobantes.estado', 'pendiente'));
+        }
+
         if ($request->filled('compra_id')) {
             $query->where('compra_id', $request->integer('compra_id'));
         }
@@ -87,6 +94,7 @@ class ComprobanteController extends Controller
 
     public function store(StoreComprobanteRequest $request): JsonResponse
     {
+        $this->sunatXmlService->validarImportes($request->validated());
         $comprobante = $this->comprobanteService->crear(
             $request->validated(),
             $request->user()?->id
@@ -115,6 +123,7 @@ class ComprobanteController extends Controller
             'numero' => ['required', 'string', 'max:40'],
             'fecha_emision' => ['required', 'date'],
             'fecha_vencimiento' => ['nullable', 'date'],
+            'vencimiento_pendiente' => ['sometimes', 'boolean'],
             'condicion_pago' => ['nullable', 'in:contado,cheque_30_dias,credito_15_dias,credito_30_dias,credito_45_dias,credito_60_dias,efectivo_dev,tarjeta_dev'],
             'subtotal' => ['required', 'numeric', 'min:0'],
             'igv' => ['required', 'numeric', 'min:0'],
@@ -131,8 +140,10 @@ class ComprobanteController extends Controller
             $validated['proveedor_id'] = $compra->proveedor_id;
             $validated['moneda_id'] ??= $compra->moneda_id;
         }
-        $validated['fecha_vencimiento'] ??= $validated['fecha_emision'];
-        $validated['fecha_vencimiento_origen'] = $request->filled('fecha_vencimiento') ? 'manual' : 'contado';
+        $pendiente = (bool) ($validated['vencimiento_pendiente'] ?? false);
+        unset($validated['vencimiento_pendiente']);
+        $validated['fecha_vencimiento'] = $pendiente ? null : ($validated['fecha_vencimiento'] ?? $validated['fecha_emision']);
+        $validated['fecha_vencimiento_origen'] = $pendiente ? 'pendiente' : ($request->filled('fecha_vencimiento') ? 'manual' : 'contado');
         $validated['archivo_path'] = $request->file('archivo')?->store('contabilidad/comprobantes', 'public');
         unset($validated['archivo']);
         $validated['items'] = $compra ? $compra->items->map(fn ($item) => [
@@ -178,6 +189,22 @@ class ComprobanteController extends Controller
         return response()->json(
             $this->sunatXmlService->preview($validated['xml'])
         );
+    }
+
+    public function definirVencimiento(Request $request, Comprobante $comprobante): JsonResponse
+    {
+        $datos = $request->validate(['fecha_vencimiento' => ['required', 'date_format:Y-m-d']]);
+        \Illuminate\Support\Facades\DB::transaction(function () use ($comprobante, $datos): void {
+            $actual = Comprobante::query()->lockForUpdate()->findOrFail($comprobante->id);
+            if ($actual->estado === Comprobante::ESTADO_ANULADO || $actual->fecha_vencimiento !== null) {
+                throw \Illuminate\Validation\ValidationException::withMessages(['fecha_vencimiento' => 'El comprobante debe estar vigente y sin vencimiento definido.']);
+            }
+            $actual->update([...$datos, 'fecha_vencimiento_origen' => 'manual']);
+            $actual->cuentaPorPagar()->whereNull('fecha_vencimiento')->update($datos);
+            $actual->cuentaPorCobrar()->whereNull('fecha_vencimiento')->update($datos);
+        });
+
+        return $this->show($comprobante->refresh());
     }
 
     public function show(Comprobante $comprobante): JsonResponse

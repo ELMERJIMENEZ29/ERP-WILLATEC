@@ -199,8 +199,15 @@ class OcAtencionService
                 }
             }
 
+            $evidencia = $request->file('evidencia_entrega')?->store('oc-atenciones/evidencias', 'local');
+            if (! $evidencia) {
+                throw ValidationException::withMessages(['evidencia_entrega' => 'No se pudo guardar la evidencia de entrega.']);
+            }
             $atencion->forceFill([
                 'estado' => OcAtencion::ESTADO_ENTREGADO,
+                'evidencia_entrega_path' => $evidencia,
+                'receptor_entrega' => $data['receptor_entrega'],
+                'lugar_entrega' => $data['lugar_entrega'],
                 'fecha_entrega' => $data['fecha_entrega'] ?? now(),
                 'entregado_por' => $request->user()?->id,
                 'observacion' => $data['observacion'] ?? $atencion->observacion,

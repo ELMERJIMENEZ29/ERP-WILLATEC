@@ -274,6 +274,8 @@ class OcRecibidaController extends Controller
         });
 
         $requerimientoAutomatico = $this->generarRequerimientoCompraAutomatico($ocRecibida, $request);
+        app(\App\Services\DisponibilidadOcService::class)->evaluar($ocRecibida->id);
+        $ocRecibida->refresh();
 
         $this->notifyAdministrators(new OcRecibidaRegistradaNotification($ocRecibida, $request->user()));
 

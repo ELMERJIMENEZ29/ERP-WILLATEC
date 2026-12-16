@@ -59,7 +59,14 @@ class RecepcionCompraController extends Controller
 
     public function store(StoreRecepcionCompraRequest $request, Compra $compra): JsonResponse
     {
-        $recepcion = $this->service->crear($compra, $request->validated(), $request);
+        $datos = $request->validated();
+        if (! $request->user()->can('contabilidad') && ! $request->user()->can('contabilidad.comprobantes')) {
+            foreach ($datos['items'] as &$item) {
+                unset($item['costo_unitario_provisional'], $item['moneda_id']);
+            }
+            unset($item);
+        }
+        $recepcion = $this->service->crear($compra, $datos, $request);
         $this->notifications->compras('Recepción de compra creada', "Se creó la recepción {$recepcion->numero} para la compra {$compra->numero}.", '/compras/recepciones', 'recepcion_creada', ['recepcion_id' => $recepcion->id, 'compra_id' => $compra->id]);
 
         return response()->json($recepcion, 201);
@@ -84,7 +91,11 @@ class RecepcionCompraController extends Controller
     public function confirmar(ConfirmarRecepcionCompraRequest $request, RecepcionCompra $recepcion): JsonResponse
     {
         $debeNotificar = $recepcion->estado === RecepcionCompra::ESTADO_BORRADOR;
-        $recepcion = $this->service->confirmar($recepcion, $request->validated(), $request);
+        $datos = $request->validated();
+        if (! $request->user()->can('contabilidad') && ! $request->user()->can('contabilidad.comprobantes')) {
+            unset($datos['factura_proveedor_numero']);
+        }
+        $recepcion = $this->service->confirmar($recepcion, $datos, $request);
         if ($debeNotificar) {
             $this->notifications->compras('Recepción confirmada', "La recepción {$recepcion->numero} fue confirmada y el stock ingresó al Kardex.", '/compras/recepciones', 'recepcion_confirmada', ['recepcion_id' => $recepcion->id]);
         }

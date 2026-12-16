@@ -48,6 +48,32 @@ class SunatXmlService
         ];
     }
 
+    public function validarImportes(array $datos): void
+    {
+        $ruta = $datos['xml_path'] ?? null;
+        if ($ruta === null) {
+            return;
+        }
+
+        $hash = $datos['xml_hash'] ?? '';
+        $disk = Storage::disk('public');
+        if (! preg_match('/^[a-f0-9]{64}$/D', $hash) || $ruta !== "contabilidad/comprobantes/xml/{$hash}.xml"
+            || ! $disk->exists($ruta) || hash('sha256', $xml = $disk->get($ruta) ?? '') !== $hash) {
+            throw \Illuminate\Validation\ValidationException::withMessages(['xml' => 'Vuelve a cargar el XML original.']);
+        }
+
+        $original = $this->parser->parse($xml);
+        foreach (['subtotal', 'igv', 'total'] as $campo) {
+            if (round((float) ($datos[$campo] ?? 0), 2) !== round((float) $original[$campo], 2)) {
+                throw \Illuminate\Validation\ValidationException::withMessages([$campo => 'El importe debe coincidir con el XML.']);
+            }
+        }
+        $moneda = $this->monedaId($original['moneda_codigo']);
+        if (! $moneda || (int) ($datos['moneda_id'] ?? 0) !== $moneda) {
+            throw \Illuminate\Validation\ValidationException::withMessages(['moneda_id' => 'La moneda debe coincidir con la del XML.']);
+        }
+    }
+
     private function vinculosSugeridos(array $data, string $tipoOperacion): array
     {
         if ($tipoOperacion === Comprobante::TIPO_OPERACION_COMPRA) {

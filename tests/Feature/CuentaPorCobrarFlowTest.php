@@ -18,6 +18,32 @@ use Laravel\Sanctum\Sanctum;
 
 uses(RefreshDatabase::class);
 
+test('cobranza simulada registra un solo recordatorio y agradecimiento', function () {
+    config(['contabilidad.enviar_correos' => true]);
+    \Illuminate\Support\Facades\Mail::fake();
+    $moneda = Moneda::create(['codigo' => 'PEN', 'simbolo' => 'S/']);
+    $comprobante = Comprobante::create([
+        'tipo_operacion' => 'venta', 'tipo_comprobante' => '01', 'serie' => 'F001', 'numero' => '901',
+        'fecha_emision' => now()->toDateString(), 'moneda_id' => $moneda->id, 'total' => 118,
+    ]);
+    $cuenta = CuentaPorCobrar::create([
+        'comprobante_id' => $comprobante->id, 'moneda_id' => $moneda->id,
+        'fecha_vencimiento' => now('America/Lima')->addDays(4)->toDateString(),
+        'total' => 118, 'saldo' => 80, 'estado' => CuentaPorCobrar::ESTADO_PARCIAL,
+        'cobranza_automatica' => true, 'correo_cobranza' => 'pruebas@example.test',
+    ]);
+    $servicio = app(\App\Services\ComunicacionesCobranzaService::class);
+    $servicio->procesar($cuenta->id);
+    $servicio->procesar($cuenta->id);
+    $this->assertDatabaseCount('comunicaciones_cobranza', 1);
+    $this->assertDatabaseHas('comunicaciones_cobranza', ['tipo' => 'vencimiento', 'estado' => 'enviado']);
+    $cuenta->update(['estado' => CuentaPorCobrar::ESTADO_COBRADA, 'saldo' => 0]);
+    $servicio->procesar($cuenta->id, true);
+    $servicio->procesar($cuenta->id, true);
+    $this->assertDatabaseCount('comunicaciones_cobranza', 2);
+    $this->assertDatabaseHas('comunicaciones_cobranza', ['tipo' => 'agradecimiento', 'estado' => 'enviado']);
+});
+
 test('genera cuenta por cobrar desde comprobante de venta y sincroniza oc', function () {
     $base = crearBaseCuentaPorCobrarFase8();
 
@@ -125,6 +151,36 @@ test('ventas no puede acceder a cuentas por cobrar', function () {
         ->assertForbidden();
 });
 
+test('distribuye cobros en cuotas explícitas sin modificar movimientos anteriores', function () {
+    $base = crearBaseCuentaPorCobrarFase8();
+    Sanctum::actingAs($base['contabilidad']);
+    $comprobante = $base['comprobanteVenta'];
+    $id = $this->postJson("/api/contabilidad/comprobantes/{$comprobante->id}/cuenta-por-cobrar")->assertCreated()->json('id');
+    $ruta = "/api/contabilidad/cuentas-por-cobrar/{$id}";
+    $this->postJson("{$ruta}/cobros", ['monto' => 18])->assertCreated();
+    $this->postJson("{$ruta}/cuotas", ['cuotas' => [
+        ['importe' => 50, 'vencimiento' => '2027-01-10'],
+        ['importe' => 168, 'vencimiento' => '2027-02-10'],
+    ]])->assertCreated()->assertJsonPath('0.saldo', 50);
+
+    $movimiento = ['monto' => 30, 'idempotency_key' => 'abono-cuotas', 'asignaciones_cuotas' => [
+        ['cuota' => 1, 'monto' => 25], ['cuota' => 2, 'monto' => 5],
+    ]];
+    $this->postJson("{$ruta}/cobros", $movimiento)->assertCreated();
+    $this->postJson("{$ruta}/cobros", $movimiento)->assertCreated();
+    $this->postJson("{$ruta}/cobros", [
+        'monto' => 26, 'asignaciones_cuotas' => [['cuota' => 1, 'monto' => 26]],
+    ])->assertUnprocessable();
+    $this->postJson("{$ruta}/cobros", [
+        'monto' => 25, 'asignaciones_cuotas' => [['cuota' => 1, 'monto' => 25]],
+    ])->assertCreated()->assertJsonPath('saldo', '163.00');
+    $this->getJson("{$ruta}/cuotas")->assertOk()->assertJsonPath('0.estado', 'liquidada')
+        ->assertJsonPath('0.abonado', 50)->assertJsonCount(2, '0.movimientos')
+        ->assertJsonPath('1.saldo', 163);
+    $this->assertDatabaseCount('cobros', 3);
+    $this->assertDatabaseHas('cobros', ['asignaciones_cuotas' => null, 'monto' => 18]);
+});
+
 function crearBaseCuentaPorCobrarFase8(): array
 {
     test()->seed(RoleSeeder::class);
@@ -136,6 +192,7 @@ function crearBaseCuentaPorCobrarFase8(): array
 
     $contabilidad = User::factory()->create();
     $contabilidad->assignRole('contabilidad');
+    $contabilidad->givePermissionTo(\Spatie\Permission\Models\Permission::findOrCreate('contabilidad.cxc', 'web'));
 
     $ventas = User::factory()->create();
     $ventas->assignRole('ventas');

@@ -142,6 +142,36 @@ test('ventas no puede acceder a cuentas por pagar', function () {
         ->assertForbidden();
 });
 
+test('distribuye pagos en cuotas explícitas sin modificar movimientos anteriores', function () {
+    $base = crearBaseCuentaPorPagarFase7();
+    Sanctum::actingAs($base['contabilidad']);
+    $comprobante = $base['comprobanteCompra'];
+    $id = $this->postJson("/api/contabilidad/comprobantes/{$comprobante->id}/cuenta-por-pagar")->assertCreated()->json('id');
+    $ruta = "/api/contabilidad/cuentas-por-pagar/{$id}";
+    $this->postJson("{$ruta}/pagos", ['monto' => 18])->assertCreated();
+    $this->postJson("{$ruta}/cuotas", ['cuotas' => [
+        ['importe' => 50, 'vencimiento' => '2027-01-10'],
+        ['importe' => 50, 'vencimiento' => '2027-02-10'],
+    ]])->assertCreated()->assertJsonPath('0.saldo', 50);
+
+    $movimiento = ['monto' => 30, 'idempotency_key' => 'abono-cuotas', 'asignaciones_cuotas' => [
+        ['cuota' => 1, 'monto' => 25], ['cuota' => 2, 'monto' => 5],
+    ]];
+    $this->postJson("{$ruta}/pagos", $movimiento)->assertCreated();
+    $this->postJson("{$ruta}/pagos", $movimiento)->assertCreated();
+    $this->postJson("{$ruta}/pagos", [
+        'monto' => 26, 'asignaciones_cuotas' => [['cuota' => 1, 'monto' => 26]],
+    ])->assertUnprocessable();
+    $this->postJson("{$ruta}/pagos", [
+        'monto' => 25, 'asignaciones_cuotas' => [['cuota' => 1, 'monto' => 25]],
+    ])->assertCreated()->assertJsonPath('saldo', '45.00');
+    $this->getJson("{$ruta}/cuotas")->assertOk()->assertJsonPath('0.estado', 'liquidada')
+        ->assertJsonPath('0.abonado', 50)->assertJsonCount(2, '0.movimientos')
+        ->assertJsonPath('1.saldo', 45);
+    $this->assertDatabaseCount('pagos', 3);
+    $this->assertDatabaseHas('pagos', ['asignaciones_cuotas' => null, 'monto' => 18]);
+});
+
 function crearBaseCuentaPorPagarFase7(): array
 {
     test()->seed(RoleSeeder::class);
@@ -153,6 +183,7 @@ function crearBaseCuentaPorPagarFase7(): array
 
     $contabilidad = User::factory()->create();
     $contabilidad->assignRole('contabilidad');
+    $contabilidad->givePermissionTo(\Spatie\Permission\Models\Permission::findOrCreate('contabilidad.cxp', 'web'));
 
     $proveedor = Proveedor::create([
         'nombre' => 'Proveedor CxP',

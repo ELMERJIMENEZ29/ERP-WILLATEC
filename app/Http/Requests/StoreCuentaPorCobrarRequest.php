@@ -15,6 +15,9 @@ class StoreCuentaPorCobrarRequest extends FormRequest
     {
         return [
             'fecha_vencimiento' => ['nullable', 'date'],
+            'entidad_estado' => ['sometimes', 'boolean'],
+            'cobranza_automatica' => ['sometimes', 'boolean'],
+            'correo_cobranza' => ['nullable', 'email', 'max:255', 'required_if:cobranza_automatica,true'],
             'observacion' => ['nullable', 'string', 'max:5000'],
         ];
     }

@@ -17,6 +17,7 @@ class Cobro extends Model
     public const ESTADO_ANULADO = 'anulado';
 
     protected $fillable = [
+        'asignaciones_cuotas',
         'cuenta_por_cobrar_id',
         'fecha_cobro',
         'monto',
@@ -34,6 +35,7 @@ class Cobro extends Model
     protected function casts(): array
     {
         return [
+            'asignaciones_cuotas' => 'array',
             'fecha_cobro' => 'date:Y-m-d',
             'monto' => 'decimal:2',
             'tipo_cambio' => 'decimal:6',

@@ -179,6 +179,78 @@ test('ventas no puede acceder a comprobantes contables', function () {
         ->assertForbidden();
 });
 
+test('reclasifica el mismo comprobante solo cuando un administrador autorizado aprueba', function () {
+    $base = crearBaseComprobanteFase6();
+    $permisoConsulta = \Spatie\Permission\Models\Permission::findOrCreate('contabilidad.comprobantes', 'web');
+    $permisoAprobacion = \Spatie\Permission\Models\Permission::findOrCreate('contabilidad.comprobantes.transferencias.aprobar', 'web');
+    $base['contabilidad']->givePermissionTo($permisoConsulta);
+    $admin = User::factory()->create();
+    $admin->assignRole('admin')->givePermissionTo($permisoConsulta);
+
+    $comprobante = Comprobante::create([
+        'tipo_operacion' => 'compra', 'tipo_comprobante' => '01', 'serie' => 'F901', 'numero' => '100',
+        'fecha_emision' => '2026-12-16', 'estado' => Comprobante::ESTADO_REGISTRADO,
+        'compra_id' => $base['compra']->id, 'moneda_id' => $base['moneda']->id, 'total' => 118,
+    ]);
+    $url = "/api/contabilidad/comprobantes/{$comprobante->id}/transferencias";
+    Sanctum::actingAs($base['contabilidad']);
+    $motivo = ['motivo' => 'Clasificación administrativa solicitada'];
+    $id = $this->postJson($url, $motivo)->assertCreated()->assertJsonPath('estado', 'pendiente')->json('id');
+    $this->postJson($url, $motivo)->assertCreated()->assertJsonPath('id', $id);
+    expect($comprobante->fresh()->tipo_operacion)->toBe('compra');
+
+    Sanctum::actingAs($admin);
+    $this->patchJson("{$url}/{$id}", ['estado' => 'aprobada'])->assertForbidden();
+    $admin->givePermissionTo($permisoAprobacion);
+    Sanctum::actingAs($admin->fresh());
+    $this->patchJson("{$url}/{$id}", ['estado' => 'aprobada'])->assertOk();
+    $this->patchJson("{$url}/{$id}", ['estado' => 'aprobada'])->assertOk();
+    expect($comprobante->fresh()->tipo_operacion)->toBe('gasto')
+        ->and($comprobante->fresh()->compra_id)->toBe($base['compra']->id)
+        ->and((float) $comprobante->fresh()->total)->toBe(118.0);
+});
+
+test('estima SUNAT con importes del periodo y conversión USD sin cambiar comprobantes', function () {
+    $base = crearBaseComprobanteFase6();
+    $usd = Moneda::create(['codigo' => 'USD', 'simbolo' => '$']);
+    foreach ([
+        ['venta', $usd->id, 330, '2026-12-02', 'registrado'],
+        ['compra', $base['moneda']->id, 120, '2026-12-02', 'registrado'],
+        ['gasto', $base['moneda']->id, 30, '2026-12-02', 'registrado'],
+        ['venta', $usd->id, 330, '2026-11-02', 'registrado'],
+        ['venta', $usd->id, 330, '2026-12-02', 'anulado'],
+    ] as $indice => [$tipo, $moneda, $total, $fecha, $estado]) {
+        Comprobante::create([
+            'tipo_operacion' => $tipo, 'tipo_comprobante' => '01', 'serie' => 'F900', 'numero' => (string) $indice,
+            'fecha_emision' => $fecha, 'estado' => $estado, 'moneda_id' => $moneda, 'total' => $total,
+        ]);
+    }
+    $resultado = app(\App\Services\EstimacionSunatService::class)->calcular(2026, 12, 3.30);
+    expect($resultado['totales']['venta'])->toEqual(100)
+        ->and($resultado['resultado'])->toEqual(-50)
+        ->and($resultado['convertidos'])->toBe(1)
+        ->and((float) Comprobante::query()->where('numero', '0')->value('total'))->toBe(330.0);
+});
+
+test('registra un gasto manual sin vencimiento y luego completa su cuenta por pagar', function () {
+    $base = crearBaseComprobanteFase6();
+    Sanctum::actingAs($base['contabilidad']);
+    $ruta = '/api/contabilidad/comprobantes';
+    $comprobante = $this->postJson("{$ruta}/manual", [
+        'tipo_operacion' => 'gasto', 'categoria_gasto' => 'servicios',
+        'tipo_comprobante' => '01', 'serie' => 'F905', 'numero' => '44',
+        'fecha_emision' => '2026-12-16', 'vencimiento_pendiente' => true,
+        'moneda_id' => $base['moneda']->id, 'subtotal' => 100, 'igv' => 18, 'total' => 118,
+    ])->assertCreated()->assertJsonPath('fecha_vencimiento', null)->json();
+    $cuenta = \App\Models\CuentaPorPagar::query()->where('comprobante_id', $comprobante['id'])->firstOrFail();
+    expect($cuenta->fecha_vencimiento)->toBeNull();
+    $this->patchJson("{$ruta}/{$comprobante['id']}/vencimiento", ['fecha_vencimiento' => '2027-01-10'])
+        ->assertOk()->assertJsonPath('fecha_vencimiento', '2027-01-10');
+    expect($cuenta->fresh()->fecha_vencimiento->toDateString())->toBe('2027-01-10');
+    $this->patchJson("{$ruta}/{$comprobante['id']}/vencimiento", ['fecha_vencimiento' => '2027-02-01'])
+        ->assertUnprocessable();
+});
+
 function crearBaseComprobanteFase6(): array
 {
     test()->seed(RoleSeeder::class);
@@ -190,6 +262,7 @@ function crearBaseComprobanteFase6(): array
 
     $contabilidad = User::factory()->create();
     $contabilidad->assignRole('contabilidad');
+    $contabilidad->givePermissionTo(\Spatie\Permission\Models\Permission::findOrCreate('contabilidad.comprobantes', 'web'));
 
     $proveedor = Proveedor::create([
         'nombre' => 'Proveedor Comprobantes',

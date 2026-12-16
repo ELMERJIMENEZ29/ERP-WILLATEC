@@ -16,11 +16,49 @@ use App\Models\TipoCliente;
 use App\Models\User;
 use Database\Seeders\RoleSeeder;
 use Illuminate\Foundation\Testing\RefreshDatabase;
+use Illuminate\Http\UploadedFile;
+use Illuminate\Support\Facades\Storage;
 use Laravel\Sanctum\Sanctum;
 
 uses(RefreshDatabase::class);
 
+test('notifica una transición referencial de disponibilidad sin reservar ni marcar entrega', function () {
+    $base = crearBaseAtencionConSeries();
+    Sanctum::actingAs($base['ventas']);
+    $this->postJson('/api/oc-recibidas', [
+        'cotizacion_id' => $base['cotizacion']->id,
+        'fecha_recepcion' => '2026-08-12',
+        'items' => [[
+            'cotizacion_item_id' => $base['item']->id,
+            'seleccionado' => true,
+            'cantidad_recibida' => 4,
+        ]],
+    ])->assertCreated();
+    $orden = OcRecibida::query()->firstOrFail();
+    $this->assertFalse((bool) $orden->disponibilidad_referencial);
+    $reservado = $base['producto']->fresh()->stock_reservado;
+    $inventario = app(\App\Services\InventarioService::class);
+    $inventario->registrarEntrada(productoId: $base['producto']->id, cantidad: 4, series: [
+        'DISP-01', 'DISP-02', 'DISP-03', 'DISP-04',
+    ]);
+
+    $evaluador = app(\App\Services\DisponibilidadOcService::class);
+    $evaluador->evaluar($orden->id);
+    $evaluador->evaluar($orden->id);
+    $this->assertTrue((bool) $orden->fresh()->disponibilidad_referencial);
+    $this->assertSame($reservado, $base['producto']->fresh()->stock_reservado);
+    $this->assertNotSame(OcRecibida::ESTADO_ATENDIDO, $orden->fresh()->estado);
+    $avisos = $base['ventas']->notifications()->get()->filter(fn ($aviso) => ($aviso->data['action'] ?? null) === 'oc_disponibilidad_referencial');
+    expect($avisos)->toHaveCount(1);
+});
+
 test('logistica registra atenciones parciales con series y salida kardex idempotente', function () {
+    Storage::fake('local');
+    $entrega = fn () => [
+        '_method' => 'PATCH', 'fecha_entrega' => '2026-08-12T10:30',
+        'receptor_entrega' => 'Receptor de prueba', 'lugar_entrega' => 'Almacén del cliente',
+        'evidencia_entrega' => UploadedFile::fake()->create('cargo.pdf', 20, 'application/pdf'),
+    ];
     $base = crearBaseAtencionConSeries();
 
     Sanctum::actingAs($base['ventas']);
@@ -52,7 +90,11 @@ test('logistica registra atenciones parciales con series y salida kardex idempot
         ->json('atencion');
 
     $this->patchJson("/api/oc-atenciones/{$atencion['id']}/confirmar")
+        ->assertUnprocessable();
+
+    $this->post("/api/oc-atenciones/{$atencion['id']}/confirmar", $entrega())
         ->assertOk()
+        ->assertJsonPath('atencion.receptor_entrega', 'Receptor de prueba')
         ->assertJsonPath('atencion.estado', 'entregado')
         ->assertJsonPath('atencion.items.0.estado', 'entregado');
 
@@ -96,7 +138,7 @@ test('logistica registra atenciones parciales con series y salida kardex idempot
         ->assertCreated()
         ->json('atencion');
 
-    $this->patchJson("/api/oc-atenciones/{$segunda['id']}/confirmar")
+    $this->post("/api/oc-atenciones/{$segunda['id']}/confirmar", $entrega())
         ->assertOk()
         ->assertJsonPath('atencion.estado', 'entregado');
 
@@ -135,9 +177,11 @@ function crearBaseAtencionConSeries(): array
 
     $ventas = User::factory()->create();
     $ventas->assignRole('ventas');
+    $ventas->givePermissionTo(\Spatie\Permission\Models\Permission::findOrCreate('ordenes_compra.crear', 'web'));
 
     $logistica = User::factory()->create();
     $logistica->assignRole('logistica');
+    $logistica->givePermissionTo(\Spatie\Permission\Models\Permission::findOrCreate('ordenes_compra.atenciones', 'web'));
 
     $producto = Producto::create([
         'nombre' => 'Laptop serializada',

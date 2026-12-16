@@ -56,10 +56,16 @@ class CuentaPorPagarService
         $cuenta = CuentaPorPagar::query()
             ->where('compra_id', $comprobante->compra_id)
             ->whereNull('comprobante_id')
+            ->whereNull('cuenta_origen_id')
+            ->where('estado', '!=', CuentaPorPagar::ESTADO_ANULADA)
             ->lockForUpdate()
             ->first();
 
         if (! $cuenta) {
+            return;
+        }
+
+        if ((float) $cuenta->monto_pagado > 0 || $cuenta->cuotas_explicitas || $cuenta->cheques()->exists()) {
             return;
         }
 
@@ -68,7 +74,7 @@ class CuentaPorPagarService
             'proveedor_id' => $comprobante->proveedor_id,
             'moneda_id' => $comprobante->moneda_id,
             'fecha_emision' => $comprobante->fecha_emision,
-            'fecha_vencimiento' => $comprobante->fecha_vencimiento ?: $cuenta->fecha_vencimiento,
+            'fecha_vencimiento' => $comprobante->fecha_vencimiento_origen === 'pendiente' ? null : ($comprobante->fecha_vencimiento ?: $cuenta->fecha_vencimiento),
             'condicion_pago' => $comprobante->condicion_pago ?: $cuenta->condicion_pago,
             'total' => $comprobante->total,
             'detraccion_monto_original' => $comprobante->detraccion_monto_original ?? 0,
@@ -110,9 +116,17 @@ class CuentaPorPagarService
             }
 
             $proveedor = $comprobante->proveedor ?? $comprobante->compra?->proveedor;
+            if ($comprobante->compra_id) {
+                $provisional = CuentaPorPagar::query()->where('compra_id', $comprobante->compra_id)
+                    ->whereNull('comprobante_id')->whereNull('cuenta_origen_id')->where('estado', '!=', CuentaPorPagar::ESTADO_ANULADA)
+                    ->lockForUpdate()->first();
+                if ($provisional) {
+                    throw ValidationException::withMessages(['comprobante_id' => 'La compra conserva una cuenta provisional. Concilia sus movimientos antes de generar otra obligación.']);
+                }
+            }
             $fechaVencimiento = $data['fecha_vencimiento'] ?? $comprobante->fecha_vencimiento;
 
-            if (! $fechaVencimiento) {
+            if (! $fechaVencimiento && $comprobante->fecha_vencimiento_origen !== 'pendiente') {
                 $fechaBase = $comprobante->fecha_emision?->copy() ?? now();
                 $fechaVencimiento = $proveedor?->tiene_credito
                     ? $fechaBase->addDays((int) $proveedor->dias_credito)->toDateString()
@@ -168,7 +182,8 @@ class CuentaPorPagarService
                 if ($pagoExistente) {
                     if (
                         (int) $pagoExistente->cuenta_por_pagar_id !== (int) $cuenta->id ||
-                        abs((float) $pagoExistente->monto - round((float) $data['monto'], 2)) > 0.00001
+                        abs((float) $pagoExistente->monto - round((float) $data['monto'], 2)) > 0.00001 ||
+                        CuotasFinancieras::normalizar($pagoExistente->asignaciones_cuotas ?? []) !== CuotasFinancieras::normalizar($data['asignaciones_cuotas'] ?? [])
                     ) {
                         throw ValidationException::withMessages([
                             'idempotency_key' => 'La clave de idempotencia ya fue usada para otra operación.',
@@ -208,7 +223,9 @@ class CuentaPorPagarService
                 ]);
             }
 
+            $asignaciones = CuotasFinancieras::validar($cuenta, $data['asignaciones_cuotas'] ?? [], $montoCuenta);
             $pago = Pago::create([
+                'asignaciones_cuotas' => $asignaciones ?: null,
                 'cuenta_por_pagar_id' => $cuenta->id,
                 'fecha_pago' => $data['fecha_pago'] ?? now()->toDateString(),
                 'monto' => $monto,
@@ -268,6 +285,9 @@ class CuentaPorPagarService
                 ->findOrFail($pago->cuenta_por_pagar_id);
 
             if ($pago->estado !== Pago::ESTADO_ANULADO) {
+                if ($cuenta->cuotas_explicitas && ! $pago->asignaciones_cuotas) {
+                    throw ValidationException::withMessages(['cuotas' => 'El movimiento es anterior al cronograma. Reconcilia el cronograma antes de anularlo.']);
+                }
                 $devolucion = CuentaPorPagar::query()->where('pago_origen_id', $pago->id)->first();
                 if ($devolucion?->pagos()->where('estado', Pago::ESTADO_REGISTRADO)->exists()) {
                     throw ValidationException::withMessages(['pago' => 'No se puede anular el pago porque su devolución ya tiene pagos registrados.']);

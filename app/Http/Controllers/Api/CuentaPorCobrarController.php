@@ -45,6 +45,14 @@ class CuentaPorCobrarController extends Controller
             ])
             ->latest('id');
 
+        $periodo = $request->validate(['anio' => ['nullable', 'integer', 'between:1900,9999'], 'mes' => ['nullable', 'integer', 'between:1,12']]);
+        if (isset($periodo['anio'])) {
+            $query->whereYear('fecha_emision', $periodo['anio']);
+        }
+        if (isset($periodo['mes'])) {
+            $query->whereMonth('fecha_emision', $periodo['mes']);
+        }
+
         if ($request->filled('estado')) {
             $query->where('estado', $request->string('estado'));
         }
@@ -121,10 +129,51 @@ class CuentaPorCobrarController extends Controller
             $request->user()?->id
         );
         if ($cuenta->cobros()->count() > $cobrosAntes) {
+            if ($cuenta->estado === CuentaPorCobrar::ESTADO_COBRADA) {
+                app(\App\Services\ComunicacionesCobranzaService::class)->procesar($cuenta->id, true);
+            }
             $this->notifications->contabilidad('Cobro registrado', "Se registró un cobro de {$request->validated('monto')} en la CxC #{$cuenta->id}. Saldo: {$cuenta->saldo}.", '/contabilidad/cuentas-por-cobrar', 'cobro_registrado', ['cuenta_por_cobrar_id' => $cuenta->id]);
         }
 
         return response()->json($cuenta, 201);
+    }
+
+    public function configurarCobranza(Request $request, CuentaPorCobrar $cuentaPorCobrar): JsonResponse
+    {
+        $datos = $request->validate([
+            'entidad_estado' => ['required', 'boolean'],
+            'cobranza_automatica' => ['required', 'boolean'],
+            'correo_cobranza' => ['nullable', 'email', 'max:255', 'required_if:cobranza_automatica,true'],
+        ]);
+        if ($datos['entidad_estado']) {
+            $datos['cobranza_automatica'] = false;
+            $datos['correo_cobranza'] = null;
+        }
+        $cuentaPorCobrar->update($datos);
+
+        return response()->json($cuentaPorCobrar);
+    }
+
+    public function comunicaciones(CuentaPorCobrar $cuentaPorCobrar): JsonResponse
+    {
+        return response()->json(\Illuminate\Support\Facades\DB::table('comunicaciones_cobranza')
+            ->where('cuenta_por_cobrar_id', $cuentaPorCobrar->id)->latest('id')->paginate(20));
+    }
+
+    public function conciliarComunicacion(Request $request, CuentaPorCobrar $cuentaPorCobrar, int $comunicacion): JsonResponse
+    {
+        abort_unless($request->user()->hasRole(['admin', 'superadmin']), 403);
+        $datos = $request->validate(['resultado' => ['required', 'in:enviado,fallido'], 'motivo' => ['required', 'string', 'max:255']]);
+        \Illuminate\Support\Facades\DB::transaction(function () use ($cuentaPorCobrar, $comunicacion, $datos, $request): void {
+            $consulta = \Illuminate\Support\Facades\DB::table('comunicaciones_cobranza')->where('cuenta_por_cobrar_id', $cuentaPorCobrar->id)
+                ->where('id', $comunicacion)->where('estado', 'incierto');
+            abort_unless($consulta->update(['estado' => $datos['resultado'], 'error' => $datos['motivo'], 'updated_at' => now()]) === 1, 409);
+            activity()->performedOn($cuentaPorCobrar)->causedBy($request->user())->withProperties([
+                'comunicacion_id' => $comunicacion, ...$datos,
+            ])->log('comunicacion_cobranza_conciliada');
+        });
+
+        return response()->json(['estado' => $datos['resultado']]);
     }
 
     public function anularCobro(Cobro $cobro): JsonResponse

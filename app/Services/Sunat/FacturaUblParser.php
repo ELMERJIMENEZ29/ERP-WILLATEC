@@ -47,7 +47,10 @@ class FacturaUblParser
                 ?? $this->text($xpath, '//*[local-name()="AccountingCustomerParty"]//*[local-name()="PartyName"]/cbc:Name'),
             'subtotal' => (float) ($this->text($xpath, '//*[local-name()="LegalMonetaryTotal"]/cbc:LineExtensionAmount') ?? 0),
             'igv' => (float) ($this->text($xpath, '//*[local-name()="TaxTotal"]/cbc:TaxAmount') ?? 0),
-            'total' => (float) ($this->text($xpath, '//*[local-name()="LegalMonetaryTotal"]/cbc:PayableAmount') ?? 0),
+            'total' => round((float) ($this->text($xpath, '/*/cac:LegalMonetaryTotal/cbc:TaxInclusiveAmount')
+                ?? $this->text($xpath, '/*/cac:LegalMonetaryTotal/cbc:PayableAmount')
+                ?? $this->text($xpath, '/*/cac:RequestedMonetaryTotal/cbc:PayableAmount')
+                ?? 0), 2),
             'detraccion_porcentaje' => $this->decimal($this->text($xpath, '//*[local-name()="PaymentTerms"][contains(translate(string(.), "DETRACCION", "detraccion"), "detraccion")]/*[local-name()="PaymentPercent"]')),
             'detraccion_monto_original' => $this->decimal($this->text($xpath, '//*[local-name()="PaymentTerms"][contains(translate(string(.), "DETRACCION", "detraccion"), "detraccion")]/*[local-name()="Amount"]')) ?? 0,
             'detraccion_codigo' => $this->text($xpath, '//*[local-name()="PaymentTerms"][contains(translate(string(.), "DETRACCION", "detraccion"), "detraccion")]/*[local-name()="PaymentMeansID" or local-name()="PaymentMeansCode"]'),
