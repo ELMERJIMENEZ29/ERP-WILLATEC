@@ -179,6 +179,12 @@ class CuentaPorPagarService
                 }
             }
 
+            if ($cuenta->cheques()->whereIn('cheques.estado', ['registrado', 'entregado'])->exists()) {
+                throw ValidationException::withMessages([
+                    'cuenta_por_pagar_id' => 'La cuenta tiene un cheque pendiente. Registra el cobro desde Contabilidad > Cheques.',
+                ]);
+            }
+
             $saldoActual = $this->saldoActual($cuenta);
             $monto = round((float) $data['monto'], 2);
             $monedaPago = (int) ($data['moneda_id'] ?? $cuenta->moneda_id);
