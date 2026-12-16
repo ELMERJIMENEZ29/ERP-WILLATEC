@@ -44,6 +44,9 @@ $logoBcp = public_path('img/bcp-logo.png');
 $logoYape = public_path('img/yape-logo.png');
 $qrYape = public_path('img/yape-qr.jpeg');
 $firmaGerente = public_path('img/firma/firma_gerente.png');
+$pdfImageOptimizer = app(
+    \App\Services\PdfImageOptimizer::class
+);
 $pdfImage = function (?string $path): ?string {
 if (! $path || ! file_exists($path) || ! is_file($path)) {
 return null;
@@ -1215,6 +1218,11 @@ $logoFooter = public_path('img/logoWILLATEC-white.png');
                 $itemImage
                 ? $pdfImage($itemImage)
                 : null;
+
+                if ($itemImageSrc) {
+                $itemImageSrc = $pdfImageOptimizer
+                    ->optimizeProduct($itemImageSrc);
+                }
 
 
                 $destinosItem =
