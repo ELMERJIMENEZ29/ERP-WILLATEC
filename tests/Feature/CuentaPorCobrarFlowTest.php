@@ -307,3 +307,32 @@ function crearBaseCuentaPorCobrarFase8(): array
         'comprobanteCompra'
     );
 }
+
+
+test('constancia de cobro se reemplaza y descarga solo con permiso', function () {
+    $base = crearBaseCuentaPorCobrarFase8();
+    $disk = \Illuminate\Support\Facades\Storage::fake('local');
+    Sanctum::actingAs($base['contabilidad']);
+    $comprobante = $base['comprobanteVenta'];
+    $id = $this->postJson("/api/contabilidad/comprobantes/{$comprobante->id}/cuenta-por-cobrar")->assertCreated()->json('id');
+    $this->postJson("/api/contabilidad/cuentas-por-cobrar/{$id}/cobros", ['monto' => 20])->assertCreated();
+    $cobro = \App\Models\Cobro::query()->firstOrFail();
+    $url = "/api/contabilidad/cobros/{$cobro->id}/constancia";
+    $this->get($url)->assertNotFound();
+
+    $previa = null;
+    foreach (['original.pdf', 'reemplazo.pdf'] as $nombre) {
+        $this->post($url, ['constancia' => \Illuminate\Http\UploadedFile::fake()->create($nombre, 10, 'application/pdf')])
+            ->assertNoContent();
+        $ruta = $cobro->fresh()->constancia_path;
+        $disk->assertExists($ruta);
+        expect($ruta)->not->toBe($previa);
+        $this->get($url.'?descargar=1')->assertOk()->assertDownload(basename($ruta));
+        $previa = $ruta;
+    }
+
+    $logistica = User::factory()->create()->assignRole('logistica');
+    Sanctum::actingAs($logistica);
+    $this->getJson($url)->assertForbidden();
+    $this->postJson($url, [])->assertForbidden();
+});

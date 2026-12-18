@@ -183,8 +183,8 @@ class OcRecibidaController extends Controller
             'observaciones' => 'nullable|string',
             'orden_compra_cliente' => 'nullable|file|mimes:pdf,xml,doc,docx|max:10240',
             'guia_emision' => 'nullable|file|mimes:pdf,xml,doc,docx|max:10240',
-            'factura_numero' => 'nullable|string|max:100',
-            'factura' => 'nullable|file|mimes:pdf,xml,doc,docx,jpg,jpeg,png|max:10240',
+            'factura_numero' => \App\Http\Middleware\OcultarDatosFinancierosLogisticos::puedeVerFinanzas($request) ? 'nullable|string|max:100' : 'prohibited',
+            'factura' => \App\Http\Middleware\OcultarDatosFinancierosLogisticos::puedeVerFinanzas($request) ? 'nullable|file|mimes:pdf,xml,doc,docx,jpg,jpeg,png|max:10240' : 'prohibited',
             'items' => 'required|array|min:1',
             'items.*.cotizacion_item_id' => 'required|integer|exists:cotizacion_items,id',
             'items.*.seleccionado' => 'required|boolean',
@@ -581,8 +581,8 @@ class OcRecibidaController extends Controller
         $request->validate([
             'orden_compra_cliente' => 'nullable|file|mimes:pdf,xml,doc,docx|max:10240',
             'guia_emision' => 'nullable|file|mimes:pdf,xml,doc,docx|max:10240',
-            'factura_numero' => 'nullable|string|max:100',
-            'factura' => 'nullable|file|mimes:pdf,xml,doc,docx,jpg,jpeg,png|max:10240',
+            'factura_numero' => \App\Http\Middleware\OcultarDatosFinancierosLogisticos::puedeVerFinanzas($request) ? 'nullable|string|max:100' : 'prohibited',
+            'factura' => \App\Http\Middleware\OcultarDatosFinancierosLogisticos::puedeVerFinanzas($request) ? 'nullable|file|mimes:pdf,xml,doc,docx,jpg,jpeg,png|max:10240' : 'prohibited',
             'documentos_adicionales' => 'nullable|array',
             'documentos_adicionales.*' => 'file|mimes:pdf,xml,doc,docx,jpg,jpeg,png,xls,xlsx|max:10240',
         ]);
@@ -625,6 +625,8 @@ class OcRecibidaController extends Controller
     public function eliminarDocumento(Request $request, OcRecibida $ocRecibida, string $tipo)
     {
         $this->ensureOcIsNotCancelled($ocRecibida, 'No se pueden eliminar documentos de una OC cancelada.');
+
+        abort_if($tipo === 'factura' && ! \App\Http\Middleware\OcultarDatosFinancierosLogisticos::puedeVerFinanzas($request), 403);
 
         $column = match ($tipo) {
             'orden_compra_cliente' => 'orden_compra_cliente_path',

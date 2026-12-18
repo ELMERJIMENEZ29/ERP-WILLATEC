@@ -36,6 +36,18 @@ test('recepcion parcial confirmada genera entrada kardex y actualiza cantidades'
         ->assertCreated()
         ->assertJsonPath('estado', RecepcionCompra::ESTADO_BORRADOR);
 
+    $item = RecepcionItem::query()->firstOrFail();
+    expect((float) $item->costo_unitario_provisional)->toBe(100.0);
+    expect($response->json('items.0'))->not->toHaveKey('costo_unitario_provisional');
+    $detalle = $this->getJson("/api/recepciones-compra/{$item->recepcion_compra_id}")->assertOk()->json();
+    expect($detalle['items'][0]['producto'])->not->toHaveKey('costo_unitario');
+    $contabilidad = User::factory()->create()->assignRole('contabilidad')
+        ->givePermissionTo(\Spatie\Permission\Models\Permission::findOrCreate('contabilidad', 'web'));
+    Sanctum::actingAs($contabilidad);
+    $this->getJson("/api/recepciones-compra/{$item->recepcion_compra_id}")
+        ->assertOk()->assertJsonPath('items.0.costo_unitario_provisional', '100.0000');
+    Sanctum::actingAs($base['logistica']);
+
     expect((float) $base['producto']->fresh()->stock_actual)->toBe(0.0);
     expect(InventarioMovimiento::query()->count())->toBe(0);
 
@@ -384,3 +396,23 @@ function crearCompraConfirmadaRecepcion(array $base, float $cantidad): Compra
 
     return $compra->refresh()->load('items');
 }
+
+
+test('kardex rechaza costos enviados directamente por logística y conserva la entrada física', function () {
+    $base = crearBaseRecepcionCompra();
+    $producto = $base['producto'];
+    $permiso = \Spatie\Permission\Models\Permission::findOrCreate('inventario.kardex_entrada', 'web');
+    $finanzas = \Spatie\Permission\Models\Permission::findOrCreate('contabilidad.comprobantes', 'web');
+    $logistica = User::factory()->create()->assignRole('logistica')->givePermissionTo($permiso);
+    $contabilidad = User::factory()->create()->assignRole('contabilidad')->givePermissionTo($permiso, $finanzas);
+    $url = "/api/productos/{$producto->id}/registrar-entrada";
+    $datos = ['cantidad' => 1, 'costo_unitario' => 73, 'moneda_id' => $producto->moneda_id];
+    Sanctum::actingAs($logistica);
+    $this->postJson($url, $datos)->assertUnprocessable()->assertJsonValidationErrors('costo_unitario');
+    $this->assertDatabaseCount('inventario_movimientos', 0);
+    $respuesta = $this->postJson($url, ['cantidad' => 1])->assertOk();
+    expect($respuesta->json('producto'))->not->toHaveKey('costo_unitario');
+    Sanctum::actingAs($contabilidad);
+    $this->postJson($url, $datos)->assertOk();
+    $this->assertDatabaseHas('inventario_movimientos', ['producto_id' => $producto->id, 'costo_unitario' => 73]);
+});

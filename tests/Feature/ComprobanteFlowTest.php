@@ -192,6 +192,17 @@ test('reclasifica el mismo comprobante solo cuando un administrador autorizado a
         'fecha_emision' => '2026-12-16', 'estado' => Comprobante::ESTADO_REGISTRADO,
         'compra_id' => $base['compra']->id, 'moneda_id' => $base['moneda']->id, 'total' => 118,
     ]);
+    $cuenta = app(\App\Services\CuentaPorPagarService::class)->crearDesdeComprobante($comprobante);
+    $cuotas = [['numero' => 1, 'importe' => 118, 'vencimiento' => '2027-01-16']];
+    $cuenta->forceFill(['cuotas_explicitas' => $cuotas])->save();
+    app(\App\Services\CuentaPorPagarService::class)->registrarPago($cuenta, [
+        'monto' => 18, 'asignaciones_cuotas' => [['cuota' => 1, 'monto' => 18]],
+    ]);
+    $pago = $cuenta->pagos()->firstOrFail();
+    $disk = \Illuminate\Support\Facades\Storage::fake('local');
+    $rutaConstancia = 'constancias-financieras/transferencia.pdf';
+    $disk->put($rutaConstancia, '%PDF-1.4');
+    $pago->forceFill(['constancia_path' => $rutaConstancia])->save();
     $url = "/api/contabilidad/comprobantes/{$comprobante->id}/transferencias";
     Sanctum::actingAs($base['contabilidad']);
     $motivo = ['motivo' => 'Clasificación administrativa solicitada'];
@@ -208,6 +219,13 @@ test('reclasifica el mismo comprobante solo cuando un administrador autorizado a
     expect($comprobante->fresh()->tipo_operacion)->toBe('gasto')
         ->and($comprobante->fresh()->compra_id)->toBe($base['compra']->id)
         ->and((float) $comprobante->fresh()->total)->toBe(118.0);
+    $cuenta->refresh();
+    expect($cuenta->comprobante_id)->toBe($comprobante->id)
+        ->and($cuenta->cuotas_explicitas)->toBe($cuotas)
+        ->and((float) $cuenta->saldo)->toBe(100.0)
+        ->and($pago->fresh()->constancia_path)->toBe($rutaConstancia)
+        ->and($pago->fresh()->asignaciones_cuotas[0]['cuota'])->toBe(1);
+    $disk->assertExists($rutaConstancia);
 });
 
 test('estima SUNAT con importes del periodo y conversión USD sin cambiar comprobantes', function () {
@@ -331,3 +349,43 @@ function crearBaseComprobanteFase6(): array
         'compraItem'
     );
 }
+
+
+test('registra importes obtenidos de un XML y respeta los límites del periodo', function () {
+    $base = crearBaseComprobanteFase6();
+    config(['app.company_ruc' => '20600000001']);
+    \Illuminate\Support\Facades\Storage::fake('local');
+    Sanctum::actingAs($base['contabilidad']);
+    $file = \Illuminate\Http\UploadedFile::fake()->createWithContent(
+        'factura.xml',
+        xmlFacturaSunatFase9('20123456789', '20600000001', $base['moneda']->codigo),
+    );
+    $preview = $this->post('/api/contabilidad/comprobantes/preview-xml', ['xml' => $file], ['Accept' => 'application/json'])
+        ->assertOk()->json();
+    $datos = \Illuminate\Support\Arr::only($preview, [
+        'tipo_comprobante', 'serie', 'numero', 'fecha_emision', 'emisor_ruc', 'emisor_nombre',
+        'receptor_ruc', 'receptor_nombre', 'subtotal', 'igv', 'total', 'moneda_id', 'xml_hash', 'xml_path', 'items',
+    ]);
+    $this->postJson('/api/contabilidad/comprobantes', [
+        ...$datos, 'tipo_operacion' => 'compra', 'compra_id' => $base['compra']->id, 'proveedor_id' => $base['proveedor']->id,
+    ])->assertCreated()->assertJsonPath('subtotal', '100.00')->assertJsonPath('igv', '18.00')->assertJsonPath('total', '118.00');
+
+    $compra = Comprobante::query()->where('numero', $datos['numero'])->firstOrFail();
+    $usd = Moneda::create(['codigo' => 'USD', 'simbolo' => '$']);
+    foreach (['2026-07-31', '2026-08-01', '2026-08-31', '2026-09-01'] as $fecha) {
+        $fila = $compra->replicate();
+        $fila->numero = str_replace('-', '', $fecha);
+        $fila->xml_hash = null;
+        $fila->fecha_emision = $fecha;
+        $fila->moneda_id = $fecha === '2026-08-31' ? $usd->id : $compra->moneda_id;
+        $fila->save();
+    }
+    $base['contabilidad']->givePermissionTo(\Spatie\Permission\Models\Permission::findOrCreate('contabilidad', 'web'));
+    $json = $this->getJson('/api/contabilidad/estimacion-sunat?anio=2026&mes=8&tipo_cambio=3.30')
+        ->assertOk()->assertJsonCount(3, 'grupos.compra')
+        ->assertJsonPath('grupos.compra.0.fecha', '2026-08-01')
+        ->assertJsonPath('grupos.compra.2.fecha', '2026-08-31')->json();
+    if ($ruta = getenv('ERP_REPORTE_PRUEBA_JSON')) {
+        file_put_contents($ruta, json_encode($json, JSON_THROW_ON_ERROR));
+    }
+});

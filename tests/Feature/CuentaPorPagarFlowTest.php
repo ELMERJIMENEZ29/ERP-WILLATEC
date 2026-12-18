@@ -296,3 +296,119 @@ function crearBaseCuentaPorPagarFase7(): array
         'comprobanteVenta'
     );
 }
+
+test('protege la descarga y permite reemplazar una constancia de pago', function () {
+    $base = crearBaseCuentaPorPagarFase7();
+    $disk = \Illuminate\Support\Facades\Storage::fake('local');
+    Sanctum::actingAs($base['contabilidad']);
+    $comprobante = $base['comprobanteCompra'];
+    $id = $this->postJson("/api/contabilidad/comprobantes/{$comprobante->id}/cuenta-por-pagar")->assertCreated()->json('id');
+    $this->postJson("/api/contabilidad/cuentas-por-pagar/{$id}/pagos", ['monto' => 18])->assertCreated();
+    $pago = \App\Models\Pago::query()->firstOrFail();
+    $url = "/api/contabilidad/pagos/{$pago->id}/constancia";
+    $this->get($url)->assertNotFound();
+    foreach (['original.pdf', 'reemplazo.pdf'] as $archivo) {
+        $this->post($url, ['constancia' => \Illuminate\Http\UploadedFile::fake()->create($archivo, 10, 'application/pdf')])
+            ->assertNoContent();
+        $ruta = $pago->fresh()->constancia_path;
+        $disk->assertExists($ruta);
+        expect($ruta)->not->toBe($anterior ?? null);
+        $anterior = $ruta;
+        $this->get($url.'?descargar=1')->assertOk()->assertDownload(basename($ruta));
+    }
+
+    $ventas = User::factory()->create();
+    $ventas->assignRole('ventas');
+    Sanctum::actingAs($ventas);
+    $this->getJson($url)->assertForbidden();
+    $this->postJson($url, [])->assertForbidden();
+});
+
+test('crea obligaciones separadas para dos facturas parciales sin duplicarlas', function () {
+    $base = crearBaseCuentaPorPagarFase7();
+    $primera = $base['comprobanteCompra'];
+    $segunda = $primera->replicate();
+    $segunda->numero = 'PARCIAL-02';
+    $segunda->total = 40;
+    $segunda->save();
+    $service = app(\App\Services\CuentaPorPagarService::class);
+    $provision = $service->crearDesdeCompra($primera->compra);
+    $service->vincularComprobanteProvisional($primera);
+    $cuentaPrimera = $service->crearDesdeComprobante($primera);
+    $cuentaSegunda = $service->crearDesdeComprobante($segunda);
+    expect($cuentaPrimera->id)->toBe($provision->id)
+        ->and($cuentaSegunda->id)->not->toBe($cuentaPrimera->id)
+        ->and($service->crearDesdeComprobante($segunda)->id)->toBe($cuentaSegunda->id)
+        ->and((float) $cuentaSegunda->saldo)->toBe(40.0);
+    $this->assertDatabaseCount('cuentas_por_pagar', 2);
+    $this->assertDatabaseCount('inventario_movimientos', 0);
+});
+
+test('recupera un intento de cheque interrumpido sin reenvío automático', function () {
+    $base = crearBaseCuentaPorPagarFase7();
+    \Illuminate\Support\Facades\Mail::shouldReceive('raw')->once();
+    config(['contabilidad.enviar_correos' => false, 'contabilidad.cheques_dias' => '0']);
+    $comprobante = $base['comprobanteCompra'];
+    $banco = \App\Models\Banco::create(['nombre' => 'Banco prueba', 'activo' => true]);
+    $cheque = \App\Models\Cheque::create([
+        'banco_id' => $banco->id, 'numero' => '100', 'proveedor_id' => $comprobante->proveedor_id,
+        'moneda_id' => $comprobante->moneda_id, 'monto' => 50,
+        'fecha_emision' => '2026-11-01', 'fecha_cheque' => '2026-11-05', 'estado' => 'registrado',
+    ]);
+    $correo = 'contabilidad@example.test';
+    $alerta = \App\Models\ChequeAlertaEnviada::create([
+        'cheque_id' => $cheque->id, 'fecha_vencimiento' => '2026-11-05', 'dias_antes' => 3,
+        'sent_at' => now(), 'historial_correo' => [
+            ['destinatario' => $correo, 'estado' => 'procesando', 'intentos' => 1, 'fecha' => now()->subHours(2)->toIso8601String()],
+        ],
+    ]);
+    $this->artisan('cheques:enviar-alertas', ['--today' => '2026-11-04', '--dry-run' => true])->assertSuccessful();
+    expect($alerta->fresh()->historial_correo[0]['estado'])->toBe('procesando');
+    $this->artisan('cheques:enviar-alertas', ['--today' => '2026-11-04'])->assertSuccessful();
+    expect($alerta->fresh()->historial_correo[0]['estado'])->toBe('incierto');
+    $this->artisan('cheques:conciliar-correo', [
+        'alerta' => $alerta->id, 'destinatario' => $correo, 'resultado' => 'fallido_confirmado',
+        'motivo' => 'Verificado en el registro del proveedor de correo.',
+    ])->assertSuccessful();
+    expect($alerta->fresh()->historial_correo[0]['estado'])->toBe('fallido_confirmado')
+        ->and($alerta->fresh()->historial_correo[0]['intentos'])->toBe(1);
+
+    $cuenta = app(\App\Services\CuentaPorPagarService::class)->crearDesdeComprobante($comprobante);
+    $cheque->cuentasPorPagar()->attach($cuenta->id, [
+        'compra_id' => $comprobante->compra_id, 'monto_aplicado' => 50,
+    ]);
+    config(['contabilidad.enviar_correos' => true, 'contabilidad.cheques_destinatarios' => $correo]);
+    $this->artisan('cheques:enviar-alertas', ['--today' => '2026-11-04'])->assertSuccessful();
+    $this->artisan('cheques:enviar-alertas', ['--today' => '2026-11-04'])->assertSuccessful();
+    expect($alerta->fresh()->historial_correo[0]['estado'])->toBe('enviado')
+        ->and($alerta->fresh()->historial_correo[0]['intentos'])->toBe(2);
+});
+
+test('conserva provisiones con abono o cheque al facturar', function (string $tipo) {
+    $base = crearBaseCuentaPorPagarFase7();
+    $factura = $base['comprobanteCompra'];
+    $service = app(\App\Services\CuentaPorPagarService::class);
+    $factura->compra->update(['total_estimado' => 100]);
+    $provision = $service->crearDesdeCompra($factura->compra);
+    if ($tipo === 'abono') {
+        $service->registrarPago($provision, ['monto' => 10]);
+    } else {
+        $banco = \App\Models\Banco::create(['nombre' => 'Banco provisión', 'activo' => true]);
+        $cheque = \App\Models\Cheque::create([
+            'banco_id' => $banco->id, 'numero' => '101', 'proveedor_id' => $provision->proveedor_id,
+            'moneda_id' => $provision->moneda_id, 'monto' => 10,
+            'fecha_emision' => '2026-11-01', 'fecha_cheque' => '2026-11-05', 'estado' => 'registrado',
+        ]);
+        $cheque->cuentasPorPagar()->attach($provision->id, [
+            'compra_id' => $provision->compra_id, 'monto_aplicado' => 10,
+        ]);
+    }
+
+    $service->vincularComprobanteProvisional($factura);
+    expect(fn () => $service->crearDesdeComprobante($factura))->toThrow(\Illuminate\Validation\ValidationException::class);
+    expect($provision->fresh()->comprobante_id)->toBeNull()
+        ->and($provision->pagos()->count())->toBe($tipo === 'abono' ? 1 : 0)
+        ->and($provision->cheques()->count())->toBe($tipo === 'cheque' ? 1 : 0);
+    $this->assertDatabaseCount('cuentas_por_pagar', 1);
+    $this->assertDatabaseCount('inventario_movimientos', 0);
+})->with(['abono', 'cheque']);

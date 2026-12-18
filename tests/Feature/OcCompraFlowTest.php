@@ -148,7 +148,13 @@ test('oc cancelada bloquea documentos y devuelve cotizacion a aprobada sin oc ac
 
 test('oc emitida se genera desde proveedor de cotizacion con totales y pdf', function () {
     Storage::fake('public');
+    Storage::fake('local');
     $base = crearCotizacionBase();
+    $permisoPdf = \Spatie\Permission\Models\Permission::findOrCreate('ordenes_compra.pdf', 'web');
+    $base['ventas']->givePermissionTo($permisoPdf, \Spatie\Permission\Models\Permission::findOrCreate('contabilidad.comprobantes', 'web'));
+    foreach (['cotizaciones.oc', 'ordenes_compra.emitir'] as $permiso) {
+        $base['ventas']->givePermissionTo(\Spatie\Permission\Models\Permission::findOrCreate($permiso, 'web'));
+    }
     Sanctum::actingAs($base['ventas']);
 
     $this->getJson("/api/cotizaciones/{$base['cotizacion']->id}/oc-emitida/preview")
@@ -190,7 +196,16 @@ test('oc emitida se genera desde proveedor de cotizacion con totales y pdf', fun
     $ocEmitida = OcEmitida::firstOrFail();
 
     expect($ocEmitida->pdf_path)->not->toBeNull();
-    Storage::disk('public')->assertExists($ocEmitida->pdf_path);
+    Storage::disk('local')->assertExists($ocEmitida->pdf_path);
+    Storage::disk('public')->assertMissing($ocEmitida->pdf_path);
+    $url = "/api/oc-emitidas/{$ocEmitida->id}/pdf";
+    $this->get($url)->assertOk()->assertDownload($ocEmitida->numero.'.pdf');
+    $logistica = User::factory()->create()->assignRole('logistica')->givePermissionTo(
+        $permisoPdf, \Spatie\Permission\Models\Permission::findOrCreate('cotizaciones.oc', 'web'),
+    );
+    Sanctum::actingAs($logistica);
+    $this->getJson("/api/cotizaciones/{$base['cotizacion']->id}/oc-emitida/preview")->assertForbidden();
+    $this->getJson($url)->assertForbidden();
 });
 
 test('logistica crea compra vinculada a oc emitida del mismo proveedor', function () {

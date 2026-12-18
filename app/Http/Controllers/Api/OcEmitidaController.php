@@ -21,6 +21,8 @@ class OcEmitidaController extends Controller
 {
     public function preview(Cotizacion $cotizacion)
     {
+        $this->autorizarFinanzasLogisticas(request());
+
         $cotizacion->load(['items.proveedores', 'moneda']);
 
         return response()->json([
@@ -44,6 +46,8 @@ class OcEmitidaController extends Controller
 
     public function itemsPorProveedorResponse(Request $request, Cotizacion $cotizacion)
     {
+        $this->autorizarFinanzasLogisticas(request());
+
         $validated = $request->validate([
             'proveedor' => 'required|string|max:255',
             'proveedor_id' => 'nullable|integer|exists:proveedores,id',
@@ -127,6 +131,8 @@ class OcEmitidaController extends Controller
 
     public function store(Request $request)
     {
+        $this->autorizarFinanzasLogisticas(request());
+
         $validated = $request->validate([
             'cotizacion_id' => 'required|exists:cotizaciones,id',
             'proveedor' => 'required|string|max:255',
@@ -180,6 +186,8 @@ class OcEmitidaController extends Controller
 
     public function update(Request $request, OcEmitida $ocEmitida)
     {
+        $this->autorizarFinanzasLogisticas(request());
+
         $this->ensureCanEditOc($request, $ocEmitida);
 
         $validated = $request->validate([
@@ -222,9 +230,10 @@ class OcEmitidaController extends Controller
     {
         $this->ensureCanUploadDocuments($request, $ocEmitida);
 
+        $finanzas = \App\Http\Middleware\OcultarDatosFinancierosLogisticos::puedeVerFinanzas($request);
         $request->validate([
-            'factura' => 'nullable|file|mimes:pdf,xml,doc,docx|max:10240',
-            'comprobante_pago' => 'nullable|file|mimes:pdf,xml,doc,docx|max:10240',
+            'factura' => $finanzas ? 'nullable|file|mimes:pdf,xml,doc,docx|max:10240' : 'prohibited',
+            'comprobante_pago' => $finanzas ? 'nullable|file|mimes:pdf,xml,doc,docx|max:10240' : 'prohibited',
             'documentos_adicionales' => 'nullable|array',
             'documentos_adicionales.*' => 'file|mimes:pdf,xml,doc,docx,jpg,jpeg,png,xls,xlsx|max:10240',
         ]);
@@ -252,6 +261,9 @@ class OcEmitidaController extends Controller
 
     public function eliminarDocumento(Request $request, OcEmitida $ocEmitida, string $tipo)
     {
+        abort_if(in_array($tipo, ['factura', 'comprobante_pago'], true)
+            && ! \App\Http\Middleware\OcultarDatosFinancierosLogisticos::puedeVerFinanzas($request), 403);
+
         $column = match ($tipo) {
             'factura' => 'factura_path',
             'comprobante_pago' => 'comprobante_pago_path',
@@ -300,11 +312,13 @@ class OcEmitidaController extends Controller
 
     public function pdf(OcEmitida $ocEmitida)
     {
+        $this->autorizarFinanzasLogisticas(request());
+
         $ocEmitida->load(['items', 'cotizacion', 'cliente', 'proveedorRelacion']);
         $ocEmitida->update(['pdf_path' => $this->generarPdf($ocEmitida)]);
         $ocEmitida->refresh();
 
-        return Storage::disk('public')->download($ocEmitida->pdf_path, "{$ocEmitida->numero}.pdf");
+        return Storage::disk('local')->download($ocEmitida->pdf_path, "{$ocEmitida->numero}.pdf");
     }
 
     /**
@@ -644,7 +658,7 @@ class OcEmitidaController extends Controller
                 'chroot' => public_path(),
             ]);
 
-        Storage::disk('public')->put($path, $pdf->output());
+        Storage::disk('local')->put($path, $pdf->output());
 
         return $path;
     }
@@ -679,4 +693,10 @@ class OcEmitidaController extends Controller
     {
         User::role(['superadmin', 'admin', 'contabilidad'])->get()->each->notify($notification);
     }
+    private function autorizarFinanzasLogisticas(Request $request): void
+    {
+        abort_if($request->user()->hasRole('logistica')
+            && ! \App\Http\Middleware\OcultarDatosFinancierosLogisticos::puedeVerFinanzas($request), 403);
+    }
+
 }

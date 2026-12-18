@@ -1,4 +1,4 @@
-﻿<?php
+<?php
 
 use App\Http\Controllers\Api\AlertaOperativaController;
 use App\Http\Controllers\Api\AuditoriaController;
@@ -609,7 +609,7 @@ Route::prefix('oc-atenciones')->middleware(['auth:sanctum', 'token.idle', \App\H
     Route::patch('/{ocAtencion}/cancelar', [OcAtencionController::class, 'cancelar'])->middleware('permission:ordenes_compra.atenciones');
 });
 
-Route::prefix('requerimientos-compra')->middleware(['auth:sanctum', 'token.idle'])->group(function () {
+Route::prefix('requerimientos-compra')->middleware(['auth:sanctum', 'token.idle', \App\Http\Middleware\OcultarDatosFinancierosLogisticos::class])->group(function () {
     Route::get('/', [RequerimientoCompraController::class, 'index'])->middleware('permission:ordenes_compra.requerimientos');
     Route::post('/', [RequerimientoCompraController::class, 'store'])->middleware('permission:ordenes_compra.requerimientos');
     Route::get('/{requerimientoCompra}', [RequerimientoCompraController::class, 'show'])->middleware('permission:ordenes_compra.requerimientos');
@@ -788,7 +788,7 @@ Route::prefix('oc-emitidas')->middleware(['auth:sanctum', 'token.idle', \App\Htt
     Route::get('/{ocEmitida}/pdf', [OcEmitidaController::class, 'pdf'])->middleware('permission:ordenes_compra.pdf');
 });
 
-Route::prefix('ordencompra')->middleware(['auth:sanctum', 'token.idle'])->group(function () {
+Route::prefix('ordencompra')->middleware(['auth:sanctum', 'token.idle', \App\Http\Middleware\OcultarDatosFinancierosLogisticos::class])->group(function () {
 
     Route::get('/', [OrdenCompraController::class, 'index'])->middleware('permission:ordenes_compra.consultar');
 

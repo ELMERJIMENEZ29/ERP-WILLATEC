@@ -94,8 +94,16 @@ class CompraController extends Controller
     public function store(
         StoreCompraRequest $request
     ): JsonResponse {
+        $datos = $request->validated();
+        if ($request->user()->hasRole('logistica')
+            && ! \App\Http\Middleware\OcultarDatosFinancierosLogisticos::puedeVerFinanzas($request)) {
+            unset($datos['moneda_id']);
+            foreach ($datos['items'] as $indice => $item) {
+                unset($datos['items'][$indice]['costo_unitario_estimado'], $datos['items'][$indice]['moneda_id']);
+            }
+        }
         $compra = $this->compraService->crear(
-            $request->validated(),
+            $datos,
             $request->user()?->id
         );
         $this->notifications->compras('Nueva compra registrada', "Se registró la compra {$compra->numero} para {$compra->proveedor?->nombre}.", '/compras', 'compra_creada', ['compra_id' => $compra->id]);

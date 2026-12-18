@@ -65,7 +65,9 @@ class CuentaPorPagarService
             return;
         }
 
-        if ((float) $cuenta->monto_pagado > 0 || $cuenta->cuotas_explicitas || $cuenta->cheques()->exists()) {
+        if ((float) $cuenta->monto_pagado > 0 || $cuenta->pagos()->exists()
+            || $cuenta->cuotas_explicitas || $cuenta->cheques()->exists()
+            || (int) $cuenta->moneda_id !== (int) $comprobante->moneda_id) {
             return;
         }
 

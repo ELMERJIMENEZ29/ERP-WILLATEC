@@ -245,20 +245,21 @@ class InventarioController extends Controller
 
     public function registrarEntrada(Request $request, Producto $producto, InventarioService $inventarioService)
     {
+        $finanzas = \App\Http\Middleware\OcultarDatosFinancierosLogisticos::puedeVerFinanzas($request);
         $validated = $request->validate([
             'cantidad' => 'required|numeric|min:0.01',
             'tipo_movimiento' => 'nullable|in:entrada,devolucion',
-            'costo_unitario' => 'required|numeric|min:0',
-            'moneda_id' => 'required|exists:monedas,id',
+            'costo_unitario' => $finanzas ? 'required|numeric|min:0' : 'prohibited',
+            'moneda_id' => $finanzas ? 'required|exists:monedas,id' : 'prohibited',
             'proveedor_id' => 'nullable|exists:proveedores,id',
             'proveedor' => 'nullable|string|max:255',
-            'documento_tipo' => 'nullable|string|max:40',
+            'documento_tipo' => $finanzas ? 'nullable|string|max:40' : 'nullable|in:guia,acta',
             'documento_numero' => 'nullable|string|max:100',
             'fecha_documento' => 'nullable|date',
             'observacion' => 'nullable|string',
             'series' => 'nullable|array',
             'series.*' => 'nullable|string|max:150|distinct',
-            'factura' => 'nullable|file|mimes:pdf,jpg,jpeg,png,xml,doc,docx|max:10240',
+            'factura' => $finanzas ? 'nullable|file|mimes:pdf,jpg,jpeg,png,xml,doc,docx|max:10240' : 'prohibited',
         ]);
 
         $series = collect($validated['series'] ?? [])
@@ -296,9 +297,9 @@ class InventarioController extends Controller
             observacion: $validated['observacion'] ?? null,
             ipOrigen: $request->ip(),
             userAgent: $request->userAgent(),
-            costoUnitario: (float) $validated['costo_unitario'],
-            monedaId: (int) $validated['moneda_id'],
-            documentoTipo: $validated['documento_tipo'] ?? 'factura',
+            costoUnitario: $finanzas ? (float) $validated['costo_unitario'] : null,
+            monedaId: $finanzas ? (int) $validated['moneda_id'] : null,
+            documentoTipo: $validated['documento_tipo'] ?? ($finanzas ? 'factura' : null),
             documentoNumero: $validated['documento_numero'] ?? null,
             documentoPath: $documentoPath,
             fechaDocumento: $validated['fecha_documento'] ?? null,
@@ -421,6 +422,8 @@ class InventarioController extends Controller
 
     public function actualizarDocumento(Request $request, InventarioMovimiento $movimiento)
     {
+        abort_unless(\App\Http\Middleware\OcultarDatosFinancierosLogisticos::puedeVerFinanzas($request), 403);
+
         if (! in_array($movimiento->tipo_movimiento, [
             InventarioMovimiento::TIPO_ENTRADA,
             InventarioMovimiento::TIPO_DEVOLUCION,

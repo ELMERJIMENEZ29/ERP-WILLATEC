@@ -15,7 +15,7 @@ use Illuminate\Validation\ValidationException;
 
 class OcAtencionService
 {
-    public function __construct(private readonly InventarioService $inventarioService) {}
+    public function __construct(private readonly InventarioService $inventarioService, private readonly DisponibilidadOcService $disponibilidad) {}
 
     /**
      * @param  array<string, mixed>  $data
@@ -66,6 +66,7 @@ class OcAtencionService
 
                 $cantidad = round((float) $itemData['cantidad'], 2);
                 $this->validarCantidadPendiente($ocItem, $cantidad);
+                $this->validarReservaVigente($ocItem, $cantidad);
 
                 $atencionItem = OcAtencionItem::create([
                     'oc_atencion_id' => $atencion->id,
@@ -109,13 +110,12 @@ class OcAtencionService
     public function confirmar(OcAtencion $atencion, array $data, Request $request): OcAtencion
     {
         return DB::transaction(function () use ($atencion, $data, $request): OcAtencion {
+            $ocRecibida = OcRecibida::query()->lockForUpdate()->findOrFail($atencion->oc_recibida_id);
             $atencion = OcAtencion::query()
                 ->lockForUpdate()
                 ->with([
                     'items.series',
                     'items.ocRecibidaItem.cotizacionItem',
-                    'ocRecibida.items',
-                    'ocRecibida.cotizacion',
                 ])
                 ->findOrFail($atencion->id);
 
@@ -129,10 +129,13 @@ class OcAtencionService
                 ]);
             }
 
-            $ocRecibida = $atencion->ocRecibida;
+            $ocRecibida->load(['items', 'cotizacion']);
+            if ($ocRecibida->estado === OcRecibida::ESTADO_CANCELADO) {
+                throw ValidationException::withMessages(['oc_recibida' => 'No se puede confirmar una atención de una OC cancelada.']);
+            }
             $monedaId = $ocRecibida?->cotizacion?->moneda_id;
 
-            foreach ($atencion->items as $atencionItem) {
+            foreach ($atencion->items->sortBy('producto_id') as $atencionItem) {
                 $ocItem = $atencionItem->ocRecibidaItem;
 
                 if (! $ocItem) {
@@ -154,14 +157,7 @@ class OcAtencionService
                 $serieIds = $atencionItem->series->pluck('id')->map(fn ($id): int => (int) $id)->values()->all();
                 $this->validarSeriesParaConfirmacion($atencionItem, $serieIds, $cantidad);
 
-                $reservaKey = "oc-recibida:{$ocRecibida->id}:reserva:cotizacion-item:{$ocItem->cotizacion_item_id}";
-                $liberarReserva = InventarioMovimiento::query()->where('idempotency_key', $reservaKey)->exists();
-
-                if (! $liberarReserva) {
-                    throw ValidationException::withMessages([
-                        'stock' => "El item {$atencionItem->descripcion} no tiene una reserva de stock vigente.",
-                    ]);
-                }
+                $this->validarReservaVigente($ocItem, $cantidad);
 
                 $salidaKey = "oc-atencion:{$atencion->id}:item:{$atencionItem->id}:salida";
 
@@ -214,13 +210,12 @@ class OcAtencionService
             ])->save();
 
             $this->actualizarLegacyItems($atencion->ocRecibida->refresh()->load('items.atencionItems.atencion'));
-            $this->actualizarEstadosOc($atencion->ocRecibida->refresh()->load('items'));
+            $this->actualizarEstadosOc($ocRecibida->refresh()->load('items'));
 
             return $atencion->refresh()->load([
                 'items.series',
                 'items.inventarioMovimiento',
                 'items.ocRecibidaItem.cotizacionItem.producto',
-                'ocRecibida.items',
             ]);
         });
     }
@@ -228,6 +223,7 @@ class OcAtencionService
     public function cancelar(OcAtencion $atencion): OcAtencion
     {
         return DB::transaction(function () use ($atencion): OcAtencion {
+            $ocRecibida = OcRecibida::query()->lockForUpdate()->findOrFail($atencion->oc_recibida_id);
             $atencion = OcAtencion::query()->lockForUpdate()->with('items')->findOrFail($atencion->id);
 
             if ($atencion->estado === OcAtencion::ESTADO_ENTREGADO) {
@@ -239,10 +235,21 @@ class OcAtencionService
             $atencion->items()->update(['estado' => OcAtencionItem::ESTADO_CANCELADO]);
             $atencion->forceFill(['estado' => OcAtencion::ESTADO_CANCELADO])->save();
 
-            $this->actualizarEstadosOc($atencion->ocRecibida->refresh()->load('items'));
+            $this->actualizarEstadosOc($ocRecibida->refresh()->load('items'));
 
             return $atencion->refresh()->load('items.series');
         });
+    }
+
+    private function validarReservaVigente(OcRecibidaItem $item, float $cantidad): void
+    {
+        $entregado = (float) $item->atencionItems()->where('estado', OcAtencionItem::ESTADO_ENTREGADO)->sum('cantidad_entregada');
+        $reserva = $this->disponibilidad->reservaRestante($item->oc_recibida_id, $item->cotizacion_item_id, $entregado);
+        if ($reserva < $cantidad) {
+            throw ValidationException::withMessages([
+                'stock' => "El item {$item->descripcion} no tiene una reserva vigente suficiente.",
+            ]);
+        }
     }
 
     private function validarCantidadPendiente(OcRecibidaItem $ocItem, float $cantidad): void

@@ -2,6 +2,7 @@
 
 namespace App\Services;
 
+use App\Models\InventarioMovimiento;
 use App\Models\OcAtencionItem;
 use App\Models\OcRecibida;
 use App\Models\Producto;
@@ -30,6 +31,7 @@ class DisponibilidadOcService
 
             $orden->load(['items.cotizacionItem', 'items.atencionItems']);
             $demanda = [];
+            $reservas = [];
             $sinProducto = false;
             foreach ($orden->items->where('seleccionado', true)->where('entregado', false) as $item) {
                 $entregado = $item->atencionItems->where('estado', OcAtencionItem::ESTADO_ENTREGADO)->sum('cantidad_entregada');
@@ -43,6 +45,7 @@ class DisponibilidadOcService
                     break;
                 }
                 $demanda[$id] = ($demanda[$id] ?? 0) + $pendiente;
+                $reservas[$id][] = [$item->cotizacion_item_id, $entregado, $pendiente];
             }
 
             $suficiente = ! $sinProducto && $demanda !== [];
@@ -55,12 +58,17 @@ class DisponibilidadOcService
                 if (! $producto->controla_stock) {
                     continue;
                 }
-                $disponible = (float) $producto->stock_disponible;
+                $propio = 0;
+                foreach ($reservas[$id] as [$itemId, $entregado, $pendiente]) {
+                    $propio += min($pendiente, $this->reservaRestante($ordenId, $itemId, $entregado));
+                }
+                $disponible = (float) $producto->stock_disponible
+                    + min((float) $producto->stock_reservado, $propio);
                 if ($producto->controla_series) {
                     $series = ProductoSerie::query()->where('producto_id', $id);
                     $libres = (clone $series)->where('estado', ProductoSerie::ESTADO_DISPONIBLE)->count();
                     $propias = $series->where('estado', ProductoSerie::ESTADO_RESERVADO)->where('oc_recibida_id', $ordenId)->count();
-                    $disponible = min($disponible, $libres) + $propias;
+                    $disponible = min($disponible, $libres + $propias);
                 }
                 if ($disponible < $cantidad) {
                     $suficiente = false;
@@ -81,5 +89,20 @@ class DisponibilidadOcService
                 );
             }
         });
+    }
+
+    public function reservaRestante(int $ordenId, int $itemId, float $entregado): float
+    {
+        $clave = "oc-recibida:{$ordenId}:";
+        $item = ":cotizacion-item:{$itemId}";
+        $movimientos = InventarioMovimiento::query()->whereIn('idempotency_key', [
+            $clave.'reserva'.$item,
+            $clave.'liberacion-reserva'.$item,
+            $clave.'salida'.$item,
+        ])->pluck('cantidad', 'idempotency_key');
+        $restante = (float) ($movimientos[$clave.'reserva'.$item] ?? 0)
+            - (float) ($movimientos[$clave.'liberacion-reserva'.$item] ?? 0)
+            - (float) ($movimientos[$clave.'salida'.$item] ?? 0) - $entregado;
+        return max(0, $restante);
     }
 }

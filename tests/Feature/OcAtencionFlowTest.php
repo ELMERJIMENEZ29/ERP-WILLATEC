@@ -264,3 +264,93 @@ function crearBaseAtencionConSeries(): array
         'item' => $item,
     ];
 }
+
+test('oculta importes anidados en logística y conserva datos operativos y paginación', function () {
+    $middleware = new \App\Http\Middleware\OcultarDatosFinancierosLogisticos;
+    $usuario = new class
+    {
+        public bool $contabilidad = false;
+
+        public function can(string $permiso): bool
+        {
+            return $this->contabilidad && $permiso === 'contabilidad';
+        }
+    };
+    $solicitud = \Illuminate\Http\Request::create('/api/oc-atenciones');
+    $solicitud->setUserResolver(fn () => $usuario);
+    $respuesta = fn () => response()->json(['total' => 1, 'current_page' => 1, 'per_page' => 10, 'data' => [[
+        'producto' => ['valor_movimiento' => 120, 'stock_disponible' => 2],
+        'cotizacion_item' => ['precio_venta' => 300, 'cantidad' => 2, 'importacion_calculo' => ['total' => 120]],
+    ]]]);
+    $logistica = $middleware->handle($solicitud, $respuesta)->getData(true);
+    expect($logistica['total'])->toBe(1)
+        ->and($logistica['data'][0]['producto'])->toBe(['stock_disponible' => 2])
+        ->and($logistica['data'][0]['cotizacion_item'])->toBe(['cantidad' => 2]);
+    $usuario->contabilidad = true;
+    expect($middleware->handle($solicitud, $respuesta)->getData(true))->toBe($respuesta()->getData(true));
+});
+
+test('la disponibilidad sin series considera la reserva propia y vuelve a insuficiente al liberarla', function () {
+    $base = crearBaseAtencionConSeries();
+    $producto = $base['producto'];
+    $producto->update(['controla_series' => false]);
+    $inventario = app(\App\Services\InventarioService::class);
+    $inventario->registrarEntrada(productoId: $producto->id, cantidad: 4);
+    Sanctum::actingAs($base['ventas']);
+    $this->postJson('/api/oc-recibidas', [
+        'cotizacion_id' => $base['cotizacion']->id,
+        'fecha_recepcion' => '2026-08-12',
+        'items' => [[
+            'cotizacion_item_id' => $base['item']->id, 'seleccionado' => true, 'cantidad_recibida' => 4,
+        ]],
+    ])->assertCreated();
+    $orden = OcRecibida::query()->firstOrFail();
+    $evaluador = app(\App\Services\DisponibilidadOcService::class);
+    expect((float) $producto->fresh()->stock_disponible)->toBeLessThan(4.0);
+    $evaluador->evaluar($orden->id);
+    expect((bool) $orden->fresh()->disponibilidad_referencial)->toBeTrue();
+
+    // Simula una salida posterior que deja el inventario sin la reserva.
+    $producto->fresh()->update(['stock_actual' => 0, 'stock_reservado' => 0, 'stock_disponible' => 0]);
+    $evaluador->evaluar($orden->id);
+    expect((bool) $orden->fresh()->disponibilidad_referencial)->toBeFalse();
+});
+
+
+test('dos órdenes compiten sin apropiarse de la reserva ajena', function (bool $serializado) {
+    $base = crearBaseAtencionConSeries();
+    $producto = $base['producto'];
+    $producto->update(['controla_series' => $serializado]);
+    $segundaCotizacion = $base['cotizacion']->replicate();
+    $segundaCotizacion->numero = 'COT-AT-002';
+    $segundaCotizacion->save();
+    $segundoItem = $base['item']->replicate();
+    $segundoItem->cotizacion_id = $segundaCotizacion->id;
+    $segundoItem->save();
+
+    Sanctum::actingAs($base['ventas']);
+    foreach ([$base['item'], $segundoItem] as $item) {
+        $this->postJson('/api/oc-recibidas', [
+            'cotizacion_id' => $item->cotizacion_id,
+            'fecha_recepcion' => '2026-08-12',
+            'items' => [[
+                'cotizacion_item_id' => $item->id, 'seleccionado' => true, 'cantidad_recibida' => 3,
+            ]],
+        ])->assertCreated();
+    }
+
+    [$primera, $segunda] = OcRecibida::query()->orderBy('id')->get()->all();
+    $evaluador = app(\App\Services\DisponibilidadOcService::class);
+    $evaluador->evaluar($primera->id);
+    $evaluador->evaluar($segunda->id);
+    expect((bool) $primera->fresh()->disponibilidad_referencial)->toBeTrue()
+        ->and((bool) $segunda->fresh()->disponibilidad_referencial)->toBeFalse()
+        ->and((float) $producto->fresh()->stock_reservado)->toBe(3.0)
+        ->and((float) $producto->fresh()->stock_disponible)->toBe(0.0);
+
+    Sanctum::actingAs($base['logistica']);
+    $this->postJson("/api/oc-recibidas/{$segunda->id}/atenciones", [
+        'items' => [['oc_recibida_item_id' => $segunda->items()->firstOrFail()->id, 'cantidad' => 1]],
+    ])->assertUnprocessable();
+    $this->assertDatabaseMissing('inventario_movimientos', ['tipo_movimiento' => 'salida']);
+})->with(['con series' => [true], 'sin series' => [false]]);
