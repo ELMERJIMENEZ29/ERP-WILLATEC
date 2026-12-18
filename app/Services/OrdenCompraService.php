@@ -9,8 +9,10 @@ use App\Models\OrdenCompra;
 use App\Models\OrdenCompraItem;
 use Illuminate\Support\Facades\DB;
 
+// Genera ordenes de compra a partir de cotizaciones.
 class OrdenCompraService
 {
+    // Genera una orden de compra a partir de la cotizacion.
     public function generarDesdeCotizacion(
         Cotizacion $cotizacion,
         array $itemsSeleccionados,

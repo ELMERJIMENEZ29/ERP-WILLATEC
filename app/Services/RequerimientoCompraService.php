@@ -12,6 +12,7 @@ use Illuminate\Support\Collection;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Validation\ValidationException;
 
+// Crea requerimientos de compra y calcula faltantes de ordenes recibidas.
 class RequerimientoCompraService
 {
     /**
@@ -53,6 +54,7 @@ class RequerimientoCompraService
     /**
      * @param  array<string, mixed>  $data
      */
+    // Genera un requerimiento a partir de los faltantes de una orden recibida.
     public function generarDesdeOc(OcRecibida $ocRecibida, array $data, Request $request): RequerimientoCompra
     {
         return DB::transaction(function () use ($ocRecibida, $data, $request): RequerimientoCompra {
@@ -114,6 +116,7 @@ class RequerimientoCompraService
     /**
      * @return Collection<int, array<string, mixed>>
      */
+    // Calcula las cantidades pendientes de abastecimiento en una orden recibida.
     public function calcularFaltantesOc(OcRecibida $ocRecibida): Collection
     {
         $ocRecibida->loadMissing(['items.cotizacionItem.producto', 'items.cotizacionItem.productoExterno']);

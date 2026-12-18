@@ -7,6 +7,7 @@ use App\Models\User;
 use Illuminate\Bus\Queueable;
 use Illuminate\Notifications\Notification;
 
+// Avisa que hay una oportunidad disponible.
 class NuevaOportunidadDisponibleNotification extends Notification
 {
     use Queueable;

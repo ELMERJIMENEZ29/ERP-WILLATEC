@@ -5,6 +5,7 @@ namespace App\Notifications;
 use Illuminate\Bus\Queueable;
 use Illuminate\Notifications\Notification;
 
+// Notifica eventos de renovacion de servicios.
 class ServicioRenovacionNotification extends Notification
 {
     use Queueable;

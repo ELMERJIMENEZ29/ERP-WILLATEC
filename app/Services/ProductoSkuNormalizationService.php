@@ -8,6 +8,7 @@ use App\Services\WooCommerce\WooCommerceService;
 use Illuminate\Support\Facades\DB;
 use Throwable;
 
+// Previsualiza y aplica la normalizacion de SKU existentes.
 class ProductoSkuNormalizationService
 {
     public function __construct(
@@ -18,6 +19,7 @@ class ProductoSkuNormalizationService
     /**
      * @return array<string, mixed>
      */
+    // Previsualiza los cambios de SKU sin aplicarlos.
     public function preview(int $limit = 25): array
     {
         $rows = $this->legacyQuery($limit)
@@ -37,6 +39,7 @@ class ProductoSkuNormalizationService
     /**
      * @return array<string, mixed>
      */
+    // Aplica la normalizacion de SKU al lote indicado.
     public function apply(int $limit = 25): array
     {
         $rows = [];

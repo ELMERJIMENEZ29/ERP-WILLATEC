@@ -8,6 +8,7 @@ use App\Models\User;
 use Illuminate\Bus\Queueable;
 use Illuminate\Notifications\Notification;
 
+// Avisa que se agrego un comentario a una oportunidad.
 class OportunidadComentarioNotification extends Notification
 {
     use Queueable;

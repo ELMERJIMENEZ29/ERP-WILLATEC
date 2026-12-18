@@ -6,6 +6,7 @@ use App\Models\User;
 use Illuminate\Bus\Queueable;
 use Illuminate\Notifications\Notification;
 
+// Avisa sobre una solicitud de restablecimiento de contrasena.
 class PasswordResetRequestedNotification extends Notification
 {
     use Queueable;

@@ -6,6 +6,7 @@ use App\Models\User;
 use Illuminate\Bus\Queueable;
 use Illuminate\Notifications\Notification;
 
+// Avisa al usuario que su contrasena fue cambiada.
 class PasswordChangedNotification extends Notification
 {
     use Queueable;

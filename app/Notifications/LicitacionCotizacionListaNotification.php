@@ -7,6 +7,7 @@ use App\Models\Licitacion;
 use Illuminate\Bus\Queueable;
 use Illuminate\Notifications\Notification;
 
+// Avisa que hay una cotizacion lista para una oportunidad.
 class LicitacionCotizacionListaNotification extends Notification
 {
     use Queueable;

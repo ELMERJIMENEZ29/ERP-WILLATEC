@@ -9,6 +9,7 @@ use App\Services\WooCommerce\WooCommerceService;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Validation\ValidationException;
 
+// Gestiona entradas, salidas, reservas y ajustes de inventario.
 class InventarioService
 {
     public function reservarStock(
@@ -54,6 +55,7 @@ class InventarioService
         );
     }
 
+    // Registra una salida de existencias previamente reservadas.
     public function registrarSalidaDesdeReserva(
         int $productoId,
         float $cantidad,
@@ -100,6 +102,7 @@ class InventarioService
         );
     }
 
+    // Libera existencias previamente reservadas.
     public function liberarReserva(
         int $productoId,
         float $cantidad,
@@ -234,6 +237,7 @@ class InventarioService
         );
     }
 
+    // Registra la reversion de una salida.
     public function revertirSalida(
         InventarioMovimiento $movimiento,
         string $motivo,

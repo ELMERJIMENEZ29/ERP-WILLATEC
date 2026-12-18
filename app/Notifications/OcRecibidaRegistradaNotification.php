@@ -7,6 +7,7 @@ use App\Models\User;
 use Illuminate\Bus\Queueable;
 use Illuminate\Notifications\Notification;
 
+// Avisa que se registro una orden de compra recibida.
 class OcRecibidaRegistradaNotification extends Notification
 {
     use Queueable;

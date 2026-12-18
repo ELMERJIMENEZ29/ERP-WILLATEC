@@ -5,6 +5,7 @@ namespace App\Providers;
 use Illuminate\Support\Facades\Gate;
 use Illuminate\Support\ServiceProvider;
 
+// Configura la autorizacion global de la aplicacion.
 class AppServiceProvider extends ServiceProvider
 {
     /**

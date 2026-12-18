@@ -5,8 +5,10 @@ namespace App\Services;
 use GdImage;
 use Throwable;
 
+// Optimiza imagenes de productos para documentos PDF.
 class PdfImageOptimizer
 {
+    // Prepara una imagen de producto para insertarla en el PDF.
     public function optimizeProduct(string $dataUri): string
     {
         if (

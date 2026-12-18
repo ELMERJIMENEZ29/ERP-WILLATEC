@@ -12,6 +12,7 @@ use Illuminate\Support\Facades\Log;
 use Illuminate\Support\Facades\Storage;
 use RuntimeException;
 
+// Integra el catalogo, los SKU y el stock del ERP con WooCommerce.
 class WooCommerceService
 {
     /**
@@ -89,6 +90,7 @@ class WooCommerceService
         return $log;
     }
 
+    // Omite la sincronizacion cuando el producto no tiene un vinculo con WooCommerce.
     public function actualizarStockSiEstaMapeado(Producto $producto): ?WooCommerceSyncLog
     {
         $producto->loadMissing('woocommerceProducto');

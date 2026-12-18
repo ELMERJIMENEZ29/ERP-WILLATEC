@@ -13,6 +13,7 @@ use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Schema;
 use Illuminate\Validation\ValidationException;
 
+// Gestiona el registro, la confirmacion y la cancelacion de atenciones de ordenes recibidas.
 class OcAtencionService
 {
     public function __construct(private readonly InventarioService $inventarioService) {}

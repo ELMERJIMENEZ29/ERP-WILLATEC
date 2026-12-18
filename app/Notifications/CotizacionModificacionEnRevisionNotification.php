@@ -7,6 +7,7 @@ use App\Models\User;
 use Illuminate\Bus\Queueable;
 use Illuminate\Notifications\Notification;
 
+// Avisa que una modificacion de cotizacion esta en revision.
 class CotizacionModificacionEnRevisionNotification extends Notification
 {
     use Queueable;

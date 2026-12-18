@@ -6,6 +6,7 @@ use App\Models\Licitacion;
 use Illuminate\Bus\Queueable;
 use Illuminate\Notifications\Notification;
 
+// Avisa sobre el vencimiento de una oportunidad.
 class OportunidadVencimientoNotification extends Notification
 {
     use Queueable;

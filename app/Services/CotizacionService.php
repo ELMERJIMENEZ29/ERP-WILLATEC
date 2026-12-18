@@ -6,6 +6,7 @@ use App\Models\Cotizacion;
 use App\Models\EstadoCotizacion;
 use Illuminate\Support\Facades\DB;
 
+// Centraliza el recalculo y la numeracion de cotizaciones.
 class CotizacionService
 {
     private const DESTINO_DEFAULT = 'Lima Metropolitana';
@@ -28,6 +29,7 @@ class CotizacionService
                 && (str_contains($descriptor, 'ESTADO') || str_contains($descriptor, 'PRIVADO')));
     }
 
+    // Recalcula los importes de la cotizacion con el modo de distribucion indicado.
     public function recalcular(Cotizacion $cotizacion, string $modoDistribucion = 'POR_ITEM'): void
     {
         $cotizacion->load(['items.destinosEntrega', 'costosAdicionales', 'plantilla']);
@@ -213,6 +215,7 @@ class CotizacionService
         }
     }
 
+    // Genera el numero de la cotizacion.
     public function generarNumero()
     {
         return DB::transaction(function () {

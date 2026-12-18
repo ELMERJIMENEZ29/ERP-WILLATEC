@@ -5,6 +5,7 @@ namespace App\Services;
 use App\Models\Producto;
 use Illuminate\Support\Str;
 
+// Genera SKU y normaliza los segmentos que los componen.
 class ProductoSkuService
 {
     private const CATEGORY_ALIASES = [
@@ -89,6 +90,7 @@ class ProductoSkuService
         return $this->generarCorrelativo($base, $ignoreProductoId, $skuActual);
     }
 
+    // Identifica SKU del formato anterior.
     public function esSkuLegacy(?string $sku, ?string $codigo): bool
     {
         $sku = trim((string) $sku);

@@ -12,6 +12,7 @@ use Illuminate\Support\Carbon;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Validation\ValidationException;
 
+// Importa pedidos de WooCommerce y gestiona sus reservas de stock.
 class WooCommercePedidoService
 {
     public function __construct(
@@ -41,6 +42,7 @@ class WooCommercePedidoService
         ];
     }
 
+    // Registra o actualiza un pedido obtenido de WooCommerce.
     public function importarPedido(array $order): WooCommercePedido
     {
         return DB::transaction(function () use ($order): WooCommercePedido {
@@ -91,6 +93,7 @@ class WooCommercePedidoService
         });
     }
 
+    // Reserva existencias para un pedido importado.
     public function reservarPedido(WooCommercePedido $pedido, Request $request): WooCommercePedido
     {
         return DB::transaction(function () use ($pedido, $request): WooCommercePedido {
