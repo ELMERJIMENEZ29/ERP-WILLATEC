@@ -984,10 +984,6 @@ class CotizacionController extends Controller
             ];
 
             if ($request->hasFile('imagen')) {
-                if ($item->imagen) {
-                    Storage::disk('public')->delete($item->imagen);
-                }
-
                 $itemData['imagen'] = $request->file('imagen')->store('cotizacion-items', 'public');
             } elseif ($request->filled('imagen_path')) {
                 $itemData['imagen'] = $this->normalizePublicStoragePath($request->string('imagen_path')->toString());
