@@ -10,8 +10,10 @@ use App\Models\RequerimientoCompra;
 use App\Services\RequerimientoCompraService;
 use Illuminate\Http\Request;
 
+// Gestiona requerimientos y obtiene los faltantes de ordenes recibidas.
 class RequerimientoCompraController extends Controller
 {
+    // Lista requerimientos de compra.
     public function index(Request $request)
     {
         $request->validate([
@@ -61,6 +63,7 @@ class RequerimientoCompraController extends Controller
         );
     }
 
+    // Registra requerimientos de compra.
     public function store(StoreRequerimientoCompraRequest $request, RequerimientoCompraService $service)
     {
         $requerimiento = $service->crearManual($request->validated(), $request);
@@ -71,6 +74,7 @@ class RequerimientoCompraController extends Controller
         ], 201);
     }
 
+    // Consulta el detalle de requerimientos de compra.
     public function show(RequerimientoCompra $requerimientoCompra)
     {
         return response()->json([
@@ -94,6 +98,7 @@ class RequerimientoCompraController extends Controller
         ]);
     }
 
+    // Genera un requerimiento a partir de una orden recibida.
     public function generarDesdeOc(
         GenerarRequerimientoDesdeOcRequest $request,
         OcRecibida $ocRecibida,

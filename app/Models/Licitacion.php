@@ -8,6 +8,7 @@ use Illuminate\Database\Eloquent\Relations\BelongsTo;
 use Illuminate\Database\Eloquent\Relations\HasMany;
 use Spatie\Activitylog\Traits\LogsActivity;
 
+// Oportunidades comerciales y su seguimiento.
 class Licitacion extends Model
 {
     use Auditable, LogsActivity;

@@ -10,8 +10,10 @@ use App\Models\OcRecibida;
 use App\Services\OcAtencionService;
 use Illuminate\Http\Request;
 
+// Registra, confirma y cancela atenciones de ordenes de compra.
 class OcAtencionController extends Controller
 {
+    // Lista atenciones de ordenes de compra.
     public function index(OcRecibida $ocRecibida)
     {
         return response()->json([
@@ -29,6 +31,7 @@ class OcAtencionController extends Controller
         ]);
     }
 
+    // Registra atenciones de ordenes de compra.
     public function store(StoreOcAtencionRequest $request, OcRecibida $ocRecibida, OcAtencionService $service)
     {
         $atencion = $service->crear($ocRecibida, $request->validated(), $request);
@@ -39,6 +42,7 @@ class OcAtencionController extends Controller
         ], 201);
     }
 
+    // Consulta el detalle de atenciones de ordenes de compra.
     public function show(OcAtencion $ocAtencion)
     {
         return response()->json([

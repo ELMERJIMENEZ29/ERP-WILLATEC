@@ -6,6 +6,7 @@ use App\Models\Concerns\Auditable;
 use Illuminate\Database\Eloquent\Model;
 use Spatie\Activitylog\Traits\LogsActivity;
 
+// Catalogo de proveedores.
 class Proveedor extends Model
 {
     use Auditable, LogsActivity;

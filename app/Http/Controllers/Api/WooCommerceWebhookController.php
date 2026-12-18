@@ -8,8 +8,10 @@ use App\Services\WooCommerce\WooCommercePedidoService;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Log;
 
+// Recibe los eventos de pedidos enviados por WooCommerce.
 class WooCommerceWebhookController extends Controller
 {
+    // Procesa un evento de pedido recibido por webhook.
     public function orders(Request $request, WooCommercePedidoService $pedidoService)
     {
         $signatureValid = $this->validarFirma($request);

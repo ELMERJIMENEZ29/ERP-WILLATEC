@@ -7,6 +7,7 @@ use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Relations\BelongsTo;
 use Spatie\Activitylog\Traits\LogsActivity;
 
+// Archivos vinculados a una oportunidad.
 class LicitacionArchivo extends Model
 {
     use Auditable, LogsActivity;

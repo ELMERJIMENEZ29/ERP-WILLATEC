@@ -8,6 +8,7 @@ use Illuminate\Database\Eloquent\Relations\BelongsTo;
 use Illuminate\Database\Eloquent\Relations\BelongsToMany;
 use Spatie\Activitylog\Traits\LogsActivity;
 
+// Partidas incluidas en una atencion de orden recibida.
 class OcAtencionItem extends Model
 {
     use Auditable, LogsActivity;

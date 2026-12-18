@@ -24,6 +24,7 @@ use Illuminate\Support\Facades\DB;
 use Illuminate\Validation\Rule;
 use Illuminate\Validation\ValidationException;
 
+// Gestiona oportunidades, archivos, cotizaciones vinculadas y alertas de vigencia.
 class LicitacionController extends Controller
 {
     public function ejecutivos(): \Illuminate\Http\JsonResponse
@@ -41,6 +42,7 @@ class LicitacionController extends Controller
         return response()->json($ejecutivos);
     }
 
+    // Lista oportunidades.
     public function index(Request $request)
     {
         $validated = $request->validate([
@@ -100,6 +102,7 @@ class LicitacionController extends Controller
         );
     }
 
+    // Registra oportunidades.
     public function store(Request $request)
     {
         $payload = $this->validatePayload($request, true, true);
@@ -120,6 +123,7 @@ class LicitacionController extends Controller
         return response()->json($this->serialize($this->loadRelations($licitacion)), 201);
     }
 
+    // Consulta el detalle de oportunidades.
     public function show(Request $request, Licitacion $licitacion)
     {
         $this->markAsViewed($licitacion, $request->user());
@@ -149,6 +153,7 @@ class LicitacionController extends Controller
         return response()->json($this->serializeArchivo($archivo));
     }
 
+    // Ejecuta el procesamiento de alertas por vencimiento.
     public function procesarAlertasVencimiento()
     {
         $lock = Cache::lock('oportunidades-alertas-http', 120);
@@ -173,6 +178,7 @@ class LicitacionController extends Controller
         ]);
     }
 
+    // Actualiza oportunidades.
     public function update(Request $request, Licitacion $licitacion)
     {
         $payload = $this->validatePayload($request);
@@ -259,6 +265,7 @@ class LicitacionController extends Controller
         return response()->json($this->serialize($this->loadRelations($licitacion->refresh())));
     }
 
+    // Elimina el registro seleccionado de oportunidades.
     public function destroy(Request $request, Licitacion $licitacion)
     {
         $this->ensureCreator($request, $licitacion);

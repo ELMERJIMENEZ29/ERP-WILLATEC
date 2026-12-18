@@ -5,6 +5,7 @@ namespace App\Models;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Relations\BelongsTo;
 
+// Vinculo entre una licencia y una cotizacion.
 class LicenciaCotizacion extends Model
 {
     protected $table = 'licencia_cotizaciones';

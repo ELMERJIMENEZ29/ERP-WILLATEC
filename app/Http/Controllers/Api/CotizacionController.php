@@ -41,6 +41,7 @@ use Illuminate\Support\Facades\Storage;
 use Illuminate\Support\Str;
 use Illuminate\Validation\ValidationException;
 
+// Gestiona cotizaciones, partidas, revisiones, versiones y exportaciones.
 class CotizacionController extends Controller
 {
     private const BUSINESS_TIMEZONE = 'America/Lima';
@@ -190,6 +191,7 @@ class CotizacionController extends Controller
         return response()->json($ejecutivos);
     }
 
+    // Lista cotizaciones.
     public function index(Request $request)
     {
         $request->validate([
@@ -313,6 +315,7 @@ class CotizacionController extends Controller
         ]);
     }
 
+    // Consulta el detalle de cotizaciones.
     public function show(Request $request, $id)
     {
         $cotizacion = Cotizacion::with([
@@ -344,6 +347,7 @@ class CotizacionController extends Controller
         return response()->json($cotizacion);
     }
 
+    // Registra cotizaciones.
     public function store(Request $request)
     {
         $request->validate([
@@ -427,6 +431,7 @@ class CotizacionController extends Controller
         ], 201);
     }
 
+    // Actualiza cotizaciones.
     public function update(Request $request, int $id)
     {
         $cotizacion = Cotizacion::findOrFail($id);
@@ -610,6 +615,7 @@ class CotizacionController extends Controller
         ]);
     }
 
+    // Elimina el registro seleccionado de cotizaciones.
     public function destroy(Request $request, Cotizacion $cotizacion)
     {
         $this->ensureCanEditCotizacion($request, $cotizacion);
@@ -1665,6 +1671,7 @@ class CotizacionController extends Controller
         ]);
     }
 
+    // Genera el PDF de una version especifica de la cotizacion.
     public function exportarVersionPdf(Request $request, Cotizacion $cotizacion, CotizacionVersion $version)
     {
         if ((int) $version->cotizacion_id !== (int) $cotizacion->id) {

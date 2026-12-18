@@ -10,6 +10,7 @@ use Illuminate\Database\Eloquent\Relations\HasMany;
 use Illuminate\Support\Facades\Storage;
 use Spatie\Activitylog\Traits\LogsActivity;
 
+// Partidas de una cotizacion con sus datos de producto y precio.
 class CotizacionItem extends Model
 {
     use Auditable, LogsActivity;
@@ -82,6 +83,7 @@ class CotizacionItem extends Model
         return $this->hasMany(CotizacionItemDestino::class, 'cotizacion_item_id')->orderBy('id');
     }
 
+    // Convierte la ruta almacenada en una URL para mostrar la imagen.
     protected function imagenUrl(): Attribute
     {
         return Attribute::get(

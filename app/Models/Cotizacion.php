@@ -9,6 +9,7 @@ use Illuminate\Database\Eloquent\Relations\HasMany;
 use Illuminate\Database\Eloquent\Relations\HasOne;
 use Spatie\Activitylog\Traits\LogsActivity;
 
+// Cabecera de una cotizacion y sus vinculos comerciales.
 class Cotizacion extends Model
 {
     use Auditable, LogsActivity;

@@ -5,6 +5,7 @@ namespace App\Models;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Relations\BelongsTo;
 
+// Vinculos entre productos del ERP y WooCommerce.
 class WooCommerceProducto extends Model
 {
     protected $table = 'woocommerce_productos';

@@ -13,6 +13,7 @@ use Illuminate\Http\Request;
 use Illuminate\Support\Carbon;
 use Illuminate\Support\Facades\Storage;
 
+// Administra el catalogo interno y consulta el historial de cotizaciones.
 class ProductoController extends Controller
 {
     // Listar Productos

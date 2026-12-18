@@ -4,8 +4,10 @@ namespace App\Http\Requests;
 
 use Illuminate\Foundation\Http\FormRequest;
 
+// Valida el vinculo entre un producto interno y WooCommerce.
 class MapearWooCommerceProductoRequest extends FormRequest
 {
+    // Este formulario no impone una comprobacion adicional de permisos.
     public function authorize(): bool
     {
         return true;
@@ -14,6 +16,7 @@ class MapearWooCommerceProductoRequest extends FormRequest
     /**
      * @return array<string, mixed>
      */
+    // Comprueba el producto interno, los identificadores externos y el SKU.
     public function rules(): array
     {
         return [

@@ -5,6 +5,7 @@ namespace App\Models;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Relations\BelongsTo;
 
+// Registro de visualizaciones de una oportunidad por usuario.
 class LicitacionVista extends Model
 {
     protected $table = 'licitacion_vistas';

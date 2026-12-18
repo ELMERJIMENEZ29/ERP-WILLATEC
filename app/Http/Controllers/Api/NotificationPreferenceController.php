@@ -9,6 +9,7 @@ use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Storage;
 use Illuminate\Support\Str;
 
+// Gestiona las preferencias y sonidos de notificacion del usuario.
 class NotificationPreferenceController extends Controller
 {
     private const MODULES = [
@@ -21,11 +22,13 @@ class NotificationPreferenceController extends Controller
         'general',
     ];
 
+    // Consulta el detalle de las preferencias de notificacion.
     public function show(Request $request)
     {
         return response()->json($this->buildResponse($request->user()));
     }
 
+    // Actualiza las preferencias de notificacion.
     public function update(Request $request)
     {
         $allowedModules = $this->allowedModulesForUser($request->user());

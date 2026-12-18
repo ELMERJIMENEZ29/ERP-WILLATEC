@@ -4,6 +4,7 @@ namespace App\Models;
 
 use Illuminate\Database\Eloquent\Model;
 
+// Configuracion y datos de la empresa.
 class EmpresaConfiguracion extends Model
 {
     protected $table = 'empresa_configuraciones';

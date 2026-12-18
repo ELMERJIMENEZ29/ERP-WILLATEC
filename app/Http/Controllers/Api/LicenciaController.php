@@ -19,8 +19,10 @@ use Illuminate\Support\Facades\Validator;
 use Illuminate\Validation\Rule;
 use Throwable;
 
+// Administra licencias, renovaciones, documentos e importaciones.
 class LicenciaController extends Controller
 {
+    // Lista licencias.
     public function index(Request $request)
     {
         $validated = $request->validate([
@@ -79,6 +81,7 @@ class LicenciaController extends Controller
         );
     }
 
+    // Registra licencias.
     public function store(Request $request)
     {
         $payload = $this->validatePayload($request);
@@ -100,6 +103,7 @@ class LicenciaController extends Controller
         ], 201);
     }
 
+    // Consulta el detalle de licencias.
     public function show(Licencia $licencia)
     {
         return response()->json(
@@ -107,6 +111,7 @@ class LicenciaController extends Controller
         );
     }
 
+    // Actualiza licencias.
     public function update(Request $request, Licencia $licencia)
     {
         $payload = $this->validatePayload($request);
@@ -180,6 +185,7 @@ class LicenciaController extends Controller
         ]);
     }
 
+    // Elimina el registro seleccionado de licencias.
     public function destroy(Licencia $licencia)
     {
         $licencia->documentos()->each(function (LicenciaDocumento $documento): void {
@@ -260,6 +266,7 @@ class LicenciaController extends Controller
         ]);
     }
 
+    // Previsualiza las filas del archivo antes de confirmar la importacion.
     public function previewImport(Request $request)
     {
         $validated = $request->validate([
@@ -270,6 +277,7 @@ class LicenciaController extends Controller
         return response()->json($this->buildImportPreview($validated['rows']));
     }
 
+    // Confirma la importacion de los datos del archivo.
     public function confirmImport(Request $request)
     {
         $validated = $request->validate([

@@ -8,6 +8,7 @@ use Illuminate\Database\Eloquent\Relations\BelongsTo;
 use Illuminate\Database\Eloquent\Relations\HasMany;
 use Spatie\Activitylog\Traits\LogsActivity;
 
+// Atenciones registradas para ordenes recibidas.
 class OcAtencion extends Model
 {
     use Auditable, LogsActivity;

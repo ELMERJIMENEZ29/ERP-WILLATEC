@@ -8,6 +8,7 @@ use Illuminate\Database\Eloquent\Relations\BelongsTo;
 use Illuminate\Database\Eloquent\Relations\HasMany;
 use Spatie\Activitylog\Traits\LogsActivity;
 
+// Requerimientos de compra y su origen.
 class RequerimientoCompra extends Model
 {
     use Auditable, LogsActivity;

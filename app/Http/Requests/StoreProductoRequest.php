@@ -5,8 +5,10 @@ namespace App\Http\Requests;
 use Illuminate\Foundation\Http\FormRequest;
 use Illuminate\Validation\Rule;
 
+// Valida el alta de un producto del catalogo.
 class StoreProductoRequest extends FormRequest
 {
+    // Este formulario no impone una comprobacion adicional de permisos.
     public function authorize(): bool
     {
         return true;
@@ -15,6 +17,7 @@ class StoreProductoRequest extends FormRequest
     /**
      * @return array<string, mixed>
      */
+    // Comprueba el nombre y los datos opcionales de identificacion, inventario e imagen.
     public function rules(): array
     {
         return [

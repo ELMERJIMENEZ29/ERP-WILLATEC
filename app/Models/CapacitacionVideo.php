@@ -9,6 +9,7 @@ use Illuminate\Database\Eloquent\Relations\BelongsTo;
 use Illuminate\Database\Eloquent\SoftDeletes;
 use Spatie\Activitylog\Traits\LogsActivity;
 
+// Videos de capacitacion vinculados a un proceso.
 class CapacitacionVideo extends Model
 {
     use Auditable, LogsActivity, SoftDeletes;
@@ -37,6 +38,7 @@ class CapacitacionVideo extends Model
         return $this->belongsTo(User::class, 'updated_by');
     }
 
+    // Limita la consulta a tutoriales activos.
     public function scopeActivos(Builder $query): Builder
     {
         return $query->where('activo', true);

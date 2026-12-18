@@ -10,6 +10,7 @@ use Illuminate\Mail\Mailables\Content;
 use Illuminate\Mail\Mailables\Envelope;
 use Illuminate\Queue\SerializesModels;
 
+// Correo de agradecimiento por renovar una licencia.
 class LicenciaRenovacionGracias extends Mailable
 {
     use Queueable, SerializesModels;
@@ -18,6 +19,7 @@ class LicenciaRenovacionGracias extends Mailable
         public Licencia $licencia,
     ) {}
 
+    // Usa el remitente de licencias y el producto en el asunto.
     public function envelope(): Envelope
     {
         return new Envelope(
@@ -29,6 +31,7 @@ class LicenciaRenovacionGracias extends Mailable
         );
     }
 
+    // Selecciona la plantilla de agradecimiento para licencias.
     public function content(): Content
     {
         return new Content(

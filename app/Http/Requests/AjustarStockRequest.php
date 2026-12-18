@@ -4,8 +4,10 @@ namespace App\Http\Requests;
 
 use Illuminate\Foundation\Http\FormRequest;
 
+// Valida una solicitud de ajuste manual de existencias.
 class AjustarStockRequest extends FormRequest
 {
+    // Este formulario no impone una comprobacion adicional de permisos.
     public function authorize(): bool
     {
         return true;
@@ -14,6 +16,7 @@ class AjustarStockRequest extends FormRequest
     /**
      * @return array<string, mixed>
      */
+    // Exige un saldo no negativo y admite una observacion.
     public function rules(): array
     {
         return [

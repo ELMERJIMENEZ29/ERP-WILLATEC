@@ -9,6 +9,7 @@ use Illuminate\Database\Eloquent\Relations\BelongsToMany;
 use Illuminate\Database\Eloquent\Relations\HasMany;
 use Spatie\Activitylog\Traits\LogsActivity;
 
+// Servicios de hosting y su seguimiento de renovacion.
 class Hosting extends Model
 {
     use Auditable, LogsActivity;

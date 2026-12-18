@@ -19,8 +19,10 @@ use Illuminate\Support\Facades\Validator;
 use Illuminate\Validation\Rule;
 use Throwable;
 
+// Administra servicios de hosting, renovaciones, documentos e importaciones.
 class HostingController extends Controller
 {
+    // Lista servicios de hosting.
     public function index(Request $request)
     {
         $validated = $request->validate([
@@ -83,6 +85,7 @@ class HostingController extends Controller
         );
     }
 
+    // Registra servicios de hosting.
     public function store(Request $request)
     {
         $payload = $this->validatePayload($request);
@@ -104,6 +107,7 @@ class HostingController extends Controller
         ], 201);
     }
 
+    // Consulta el detalle de servicios de hosting.
     public function show(Hosting $hosting)
     {
         return response()->json(
@@ -111,6 +115,7 @@ class HostingController extends Controller
         );
     }
 
+    // Actualiza servicios de hosting.
     public function update(Request $request, Hosting $hosting)
     {
         $payload = $this->validatePayload($request);
@@ -185,6 +190,7 @@ class HostingController extends Controller
         ]);
     }
 
+    // Elimina el registro seleccionado de servicios de hosting.
     public function destroy(Hosting $hosting)
     {
         $hosting->documentos()->each(function (HostingDocumento $documento): void {
@@ -266,6 +272,7 @@ class HostingController extends Controller
         ]);
     }
 
+    // Previsualiza las filas del archivo antes de confirmar la importacion.
     public function previewImport(Request $request)
     {
         $validated = $request->validate([
@@ -276,6 +283,7 @@ class HostingController extends Controller
         return response()->json($this->buildImportPreview($validated['rows']));
     }
 
+    // Confirma la importacion de los datos del archivo.
     public function confirmImport(Request $request)
     {
         $validated = $request->validate([

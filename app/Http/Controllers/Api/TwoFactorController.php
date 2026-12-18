@@ -13,6 +13,7 @@ use BaconQrCode\Renderer\Image\SvgImageBackEnd;
 use BaconQrCode\Renderer\RendererStyle\RendererStyle;
 use BaconQrCode\Writer;
 
+// Configura la autenticacion de dos factores y gestiona sus codigos de recuperacion.
 class TwoFactorController extends Controller
 {
     public function enable(Request $request)
@@ -114,6 +115,7 @@ class TwoFactorController extends Controller
         ]);
     }
 
+    // Gestiona los codigos de recuperacion de 2FA.
     public function recoveryCodes(Request $request)
     {
         $validated = $request->validate([

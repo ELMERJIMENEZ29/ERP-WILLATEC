@@ -1,11 +1,14 @@
 <?php
 
+// CONTROLLER: ClienteController
+
 namespace App\Http\Controllers\Api;
 
 use App\Http\Controllers\Controller;
 use App\Models\Cliente;
 use Illuminate\Http\Request;
 
+// Consulta y mantiene el catalogo de clientes.
 class ClienteController extends Controller
 {
     // Listar Clientes

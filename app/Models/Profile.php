@@ -5,6 +5,7 @@ namespace App\Models;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Relations\BelongsTo;
 
+// Datos complementarios del perfil del usuario.
 class Profile extends Model
 {
     protected $fillable = [

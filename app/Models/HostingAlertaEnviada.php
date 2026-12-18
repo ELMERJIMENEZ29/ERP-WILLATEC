@@ -5,6 +5,7 @@ namespace App\Models;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Relations\BelongsTo;
 
+// Registro de alertas enviadas por un servicio de hosting.
 class HostingAlertaEnviada extends Model
 {
     protected $table = 'hosting_alertas_enviadas';

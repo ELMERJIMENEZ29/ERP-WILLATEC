@@ -6,13 +6,16 @@ use App\Http\Controllers\Controller;
 use App\Models\EmpresaConfiguracion;
 use Illuminate\Http\Request;
 
+// Consulta y actualiza la configuracion de la empresa.
 class EmpresaConfiguracionController extends Controller
 {
+    // Consulta el detalle de la configuracion de la empresa.
     public function show()
     {
         return response()->json(EmpresaConfiguracion::current());
     }
 
+    // Actualiza la configuracion de la empresa.
     public function update(Request $request)
     {
         $payload = $request->validate([

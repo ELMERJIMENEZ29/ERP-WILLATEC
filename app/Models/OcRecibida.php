@@ -8,6 +8,7 @@ use Illuminate\Database\Eloquent\Relations\BelongsTo;
 use Illuminate\Database\Eloquent\Relations\HasMany;
 use Spatie\Activitylog\Traits\LogsActivity;
 
+// Ordenes de compra recibidas de clientes.
 class OcRecibida extends Model
 {
     use Auditable, LogsActivity;
@@ -126,6 +127,7 @@ class OcRecibida extends Model
         ])->filter(fn (?string $path): bool => blank($path))->keys()->values()->all();
     }
 
+    // Indica si la orden tiene todos los documentos requeridos.
     public function getDocumentosCompletosAttribute(): bool
     {
         return $this->documentosFaltantes() === [];
@@ -134,6 +136,7 @@ class OcRecibida extends Model
     /**
      * @return array<int, string>
      */
+    // Identifica los documentos requeridos que aun faltan.
     public function getDocumentosFaltantesAttribute(): array
     {
         return $this->documentosFaltantes();

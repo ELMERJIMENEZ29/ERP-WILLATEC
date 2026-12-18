@@ -5,8 +5,10 @@ namespace App\Http\Requests;
 use Illuminate\Foundation\Http\FormRequest;
 use Illuminate\Validation\Rule;
 
+// Valida la edicion de un producto existente.
 class UpdateProductoRequest extends FormRequest
 {
+    // Este formulario no impone una comprobacion adicional de permisos.
     public function authorize(): bool
     {
         return true;
@@ -15,6 +17,7 @@ class UpdateProductoRequest extends FormRequest
     /**
      * @return array<string, mixed>
      */
+    // Excluye el producto actual de la comprobacion de unicidad del SKU.
     public function rules(): array
     {
         $productoId = $this->route('id');

@@ -9,6 +9,7 @@ use Illuminate\Database\Eloquent\Relations\BelongsToMany;
 use Illuminate\Database\Eloquent\Relations\HasMany;
 use Spatie\Activitylog\Traits\LogsActivity;
 
+// Licencias y su seguimiento de renovacion.
 class Licencia extends Model
 {
     use Auditable, LogsActivity;

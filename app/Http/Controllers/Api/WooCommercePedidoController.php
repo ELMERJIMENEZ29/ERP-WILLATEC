@@ -7,8 +7,10 @@ use App\Models\WooCommercePedido;
 use App\Services\WooCommerce\WooCommercePedidoService;
 use Illuminate\Http\Request;
 
+// Consulta y sincroniza pedidos de WooCommerce y gestiona sus reservas.
 class WooCommercePedidoController extends Controller
 {
+    // Lista pedidos de WooCommerce.
     public function index(Request $request)
     {
         $request->validate([
@@ -44,6 +46,7 @@ class WooCommercePedidoController extends Controller
         return response()->json($query->paginate($request->integer('per_page', 10)));
     }
 
+    // Consulta el detalle de pedidos de WooCommerce.
     public function show(WooCommercePedido $pedido)
     {
         return response()->json(

@@ -7,6 +7,7 @@ use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Relations\BelongsTo;
 use Spatie\Activitylog\Traits\LogsActivity;
 
+// Propuestas de modificacion de cotizaciones.
 class CotizacionModificacion extends Model
 {
     use Auditable, LogsActivity;

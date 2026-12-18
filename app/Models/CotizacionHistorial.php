@@ -7,6 +7,7 @@ use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Relations\BelongsTo;
 use Spatie\Activitylog\Traits\LogsActivity;
 
+// Historial de acciones de una cotizacion.
 class CotizacionHistorial extends Model
 {
     use Auditable, LogsActivity;

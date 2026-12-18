@@ -6,8 +6,10 @@ use App\Models\RequerimientoCompra;
 use Illuminate\Foundation\Http\FormRequest;
 use Illuminate\Validation\Rule;
 
+// Valida las opciones al generar un requerimiento desde una orden recibida.
 class GenerarRequerimientoDesdeOcRequest extends FormRequest
 {
+    // Este formulario no impone una comprobacion adicional de permisos.
     public function authorize(): bool
     {
         return true;
@@ -16,6 +18,7 @@ class GenerarRequerimientoDesdeOcRequest extends FormRequest
     /**
      * @return array<string, mixed>
      */
+    // Comprueba la prioridad y el usuario asignado cuando se incluyen.
     public function rules(): array
     {
         return [

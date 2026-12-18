@@ -5,6 +5,7 @@ namespace App\Models;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Relations\BelongsTo;
 
+// Partidas del flujo de ordenes de compra.
 class OrdenCompraItem extends Model
 {
     protected $fillable = [

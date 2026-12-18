@@ -9,6 +9,7 @@ use Illuminate\Database\Eloquent\Relations\BelongsTo;
 use Illuminate\Database\Eloquent\Relations\BelongsToMany;
 use Spatie\Activitylog\Traits\LogsActivity;
 
+// Movimientos de entrada, salida o ajuste de inventario.
 class InventarioMovimiento extends Model
 {
     use Auditable, LogsActivity;

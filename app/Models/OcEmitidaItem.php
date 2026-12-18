@@ -7,6 +7,7 @@ use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Relations\BelongsTo;
 use Spatie\Activitylog\Traits\LogsActivity;
 
+// Partidas de una orden de compra emitida.
 class OcEmitidaItem extends Model
 {
     use Auditable, LogsActivity;

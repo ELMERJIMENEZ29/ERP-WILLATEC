@@ -7,6 +7,7 @@ use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Relations\BelongsTo;
 use Spatie\Activitylog\Traits\LogsActivity;
 
+// Comentarios registrados en una oportunidad.
 class LicitacionComentario extends Model
 {
     use Auditable, LogsActivity;

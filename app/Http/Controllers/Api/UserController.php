@@ -12,6 +12,7 @@ use Illuminate\Support\Facades\Crypt;
 use Illuminate\Support\Str;
 use PragmaRX\Google2FA\Google2FA;
 
+// Administra usuarios, su estado y las acciones de recuperacion de 2FA.
 class UserController extends Controller
 {
     // Listar usuarios 

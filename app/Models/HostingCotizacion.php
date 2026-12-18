@@ -5,6 +5,7 @@ namespace App\Models;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Relations\BelongsTo;
 
+// Vinculo entre un servicio de hosting y una cotizacion.
 class HostingCotizacion extends Model
 {
     protected $table = 'hosting_cotizaciones';

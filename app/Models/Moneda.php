@@ -5,6 +5,7 @@ namespace App\Models;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Relations\HasMany;
 
+// Catalogo de monedas.
 class Moneda extends Model
 {
     protected $fillable = [

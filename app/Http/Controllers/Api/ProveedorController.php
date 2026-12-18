@@ -6,8 +6,10 @@ use App\Http\Controllers\Controller;
 use App\Models\Proveedor;
 use Illuminate\Http\Request;
 
+// Consulta y mantiene el catalogo de proveedores.
 class ProveedorController extends Controller
 {
+    // Lista proveedores.
     public function index(Request $request)
     {
         $validated = $request->validate([
@@ -38,6 +40,7 @@ class ProveedorController extends Controller
         );
     }
 
+    // Registra proveedores.
     public function store(Request $request)
     {
         $proveedor = Proveedor::create($this->validatePayload($request));
@@ -48,6 +51,7 @@ class ProveedorController extends Controller
         ], 201);
     }
 
+    // Actualiza proveedores.
     public function update(Request $request, Proveedor $proveedor)
     {
         $proveedor->update($this->validatePayload($request));

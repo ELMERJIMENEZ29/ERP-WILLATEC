@@ -7,6 +7,7 @@ use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Relations\BelongsTo;
 use Spatie\Activitylog\Traits\LogsActivity;
 
+// Versiones registradas de una cotizacion.
 class CotizacionVersion extends Model
 {
     use Auditable, LogsActivity;

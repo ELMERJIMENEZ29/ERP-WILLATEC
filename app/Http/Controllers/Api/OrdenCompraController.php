@@ -8,6 +8,7 @@ use App\Models\OrdenCompra;
 use App\Services\OrdenCompraService;
 use Illuminate\Http\Request;
 
+// Gestiona ordenes de compra y los estados de sus partidas.
 class OrdenCompraController extends Controller
 {
     protected OrdenCompraService $service;
@@ -22,6 +23,7 @@ class OrdenCompraController extends Controller
     // LISTAR
     // =========================
 
+    // Lista ordenes de compra.
     public function index()
     {
         $ordenes = OrdenCompra::with([
@@ -39,6 +41,7 @@ class OrdenCompraController extends Controller
     // MOSTRAR
     // =========================
 
+    // Consulta el detalle de ordenes de compra.
     public function show($id)
     {
         $orden = OrdenCompra::with([
@@ -54,6 +57,7 @@ class OrdenCompraController extends Controller
     // CREAR DESDE COTIZACION
     // =========================
 
+    // Registra ordenes de compra.
     public function store(Request $request)
     {
         $request->validate([

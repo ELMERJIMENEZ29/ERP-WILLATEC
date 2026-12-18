@@ -7,6 +7,7 @@ use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Relations\BelongsTo;
 use Spatie\Activitylog\Traits\LogsActivity;
 
+// Vinculo entre una oportunidad y una cotizacion.
 class LicitacionCotizacion extends Model
 {
     use Auditable, LogsActivity;

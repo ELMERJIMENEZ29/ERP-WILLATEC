@@ -8,6 +8,7 @@ use Illuminate\Database\Eloquent\Relations\BelongsTo;
 use Illuminate\Support\Facades\Storage;
 use Spatie\Activitylog\Traits\LogsActivity;
 
+// Documentos adicionales asociados a ordenes de compra.
 class OcDocumentoAdicional extends Model
 {
     use Auditable, LogsActivity;
@@ -43,6 +44,7 @@ class OcDocumentoAdicional extends Model
         return $this->belongsTo(User::class, 'created_by');
     }
 
+    // Expone la URL correspondiente a la ruta del documento.
     public function getUrlAttribute(): ?string
     {
         return $this->path ? Storage::disk('public')->url($this->path) : null;

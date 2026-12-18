@@ -18,6 +18,7 @@ use Illuminate\Support\Carbon;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Storage;
 
+// Consulta existencias y registra movimientos, ajustes y reversiones de Kardex.
 class InventarioController extends Controller
 {
     public function indexMovimientos(Request $request)
@@ -199,6 +200,7 @@ class InventarioController extends Controller
         return isset($matches[1]) ? (int) $matches[1] : null;
     }
 
+    // Consulta el detalle de movimientos de inventario.
     public function show(Producto $producto)
     {
         return response()->json([
@@ -361,6 +363,7 @@ class InventarioController extends Controller
         ]);
     }
 
+    // Registra una transferencia de inventario a una empresa partner.
     public function registrarSalidaPartner(Request $request, InventarioService $inventarioService)
     {
         $validated = $request->validate([
@@ -482,6 +485,7 @@ class InventarioController extends Controller
         ]);
     }
 
+    // Revierte una salida de inventario.
     public function revertirSalida(Request $request, InventarioMovimiento $movimiento, InventarioService $inventarioService)
     {
         $validated = $request->validate([

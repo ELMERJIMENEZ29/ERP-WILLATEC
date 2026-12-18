@@ -7,6 +7,7 @@ use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Relations\BelongsTo;
 use Spatie\Activitylog\Traits\LogsActivity;
 
+// Partidas y cantidades solicitadas en un requerimiento de compra.
 class RequerimientoCompraItem extends Model
 {
     use Auditable, LogsActivity;

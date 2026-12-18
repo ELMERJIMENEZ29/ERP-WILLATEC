@@ -18,8 +18,10 @@ use Illuminate\Support\Facades\DB;
 use Illuminate\Validation\Rule;
 use Illuminate\Validation\ValidationException;
 
+// Consulta productos externos, sus cotizaciones y su conversion al catalogo interno.
 class ProductoExternoController extends Controller
 {
+    // Lista productos externos.
     public function index(Request $request)
     {
         $request->validate([
@@ -145,6 +147,7 @@ class ProductoExternoController extends Controller
         ]);
     }
 
+    // Convierte un producto externo en un producto del catalogo interno.
     public function convertirAInterno(Request $request, ProductoExterno $productoExterno, InventarioService $inventarioService, ProductoSkuService $skuService)
     {
         $validated = $request->validate([

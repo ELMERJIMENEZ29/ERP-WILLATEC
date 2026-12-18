@@ -8,6 +8,7 @@ use Illuminate\Database\Eloquent\Relations\BelongsTo;
 use Illuminate\Database\Eloquent\Relations\HasMany;
 use Spatie\Activitylog\Traits\LogsActivity;
 
+// Partidas de una orden de compra recibida.
 class OcRecibidaItem extends Model
 {
     use Auditable, LogsActivity;

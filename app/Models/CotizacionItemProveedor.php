@@ -7,6 +7,7 @@ use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Relations\BelongsTo;
 use Spatie\Activitylog\Traits\LogsActivity;
 
+// Datos de un proveedor registrado para una partida de cotizacion.
 class CotizacionItemProveedor extends Model
 {
     use Auditable, LogsActivity;

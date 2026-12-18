@@ -1,5 +1,7 @@
 <?php
 
+// CONTROLADOR DE API: Gestiona tutoriales por proceso, carga de videos y reproduccion autorizada.
+
 namespace App\Http\Controllers\Api;
 
 use App\Http\Controllers\Controller;
@@ -11,6 +13,7 @@ use Illuminate\Validation\Rule;
 use Symfony\Component\HttpFoundation\Response;
 use Symfony\Component\HttpFoundation\StreamedResponse;
 
+// Gestiona tutoriales por proceso, carga de videos y reproduccion autorizada.
 class CapacitacionController extends Controller
 {
     private const PROCESSES = [
@@ -32,6 +35,7 @@ class CapacitacionController extends Controller
         ['key' => 'licitaciones.crear', 'label' => 'Registrar oportunidad', 'modulo' => 'Oportunidades'],
     ];
 
+    // Lista tutoriales.
     public function index(Request $request)
     {
         $validated = $request->validate([
@@ -70,6 +74,7 @@ class CapacitacionController extends Controller
         return array_values(array_filter(self::PROCESSES, fn (array $process): bool => $this->processAccessible($request, $process['key'])));
     }
 
+    // Lista los tutoriales activos de un proceso autorizado.
     public function processVideos(Request $request, string $key)
     {
         abort_unless(collect(self::PROCESSES)->contains('key', $key) && $this->processAccessible($request, $key), 404);
@@ -79,8 +84,10 @@ class CapacitacionController extends Controller
         );
     }
 
+    // Registra tutoriales.
     public function store(Request $request)
     {
+        // Verifica que el usuario tenga permisos para crear tutoriales y que tenga acceso al proceso del tutorial.
         $payload = $this->validatePayload($request, false);
         abort_unless($this->processAccessible($request, $payload['proceso_key']), 403);
         $video = $request->file('video');
@@ -89,6 +96,7 @@ class CapacitacionController extends Controller
         if (! $uploadedPath) {
             $this->ensureLocalDirectory('capacitacion/videos');
         }
+        // Se determina la ruta del video a almacenar, ya sea desde un archivo subido o desde un path previamente subido.
         $path = $uploadedPath ?: $video->store('capacitacion/videos', 'local');
         $disk = Storage::disk('local');
         abort_unless($disk->exists($path), 422, 'El archivo de video no está disponible.');
@@ -106,8 +114,10 @@ class CapacitacionController extends Controller
         return response()->json(['message' => 'Tutorial creado correctamente.', 'data' => $record->load('creador:id,nombres,apellidos')], 201);
     }
 
+    // Actualiza tutoriales.
     public function update(Request $request, CapacitacionVideo $video)
     {
+        // Verifica que el usuario tenga permisos para editar el tutorial y que tenga acceso al proceso del tutorial.
         $this->authorizeManage($request, $video);
         $payload = $this->validatePayload($request, true);
         abort_unless($this->processAccessible($request, $payload['proceso_key']), 403);
@@ -115,6 +125,7 @@ class CapacitacionController extends Controller
         $previousPath = $video->video_path;
         $replacementPath = null;
 
+        // Si se proporciona un nuevo archivo de video, se guarda en el almacenamiento local y se actualiza la información del tutorial.
         if ($newFile instanceof UploadedFile) {
             $this->ensureLocalDirectory('capacitacion/videos');
             $newPath = $newFile->store('capacitacion/videos', 'local');
@@ -125,6 +136,7 @@ class CapacitacionController extends Controller
             $payload['video_name'] = $payload['video_name'] ?? $newFile->getClientOriginalName();
         }
 
+        // Si se proporciona un path de video previamente subido, se valida su existencia y se actualiza la información del tutorial.
         if (! empty($payload['uploaded_path'])) {
             $newPath = $payload['uploaded_path'];
             unset($payload['uploaded_path']);
@@ -147,6 +159,7 @@ class CapacitacionController extends Controller
         return response()->json(['message' => 'Tutorial actualizado correctamente.', 'data' => $video->refresh()->load('creador:id,nombres,apellidos')]);
     }
 
+    // Elimina el registro seleccionado de tutoriales.
     public function destroy(Request $request, CapacitacionVideo $video)
     {
         $this->authorizeManage($request, $video, 'capacitacion.eliminar');
@@ -155,6 +168,7 @@ class CapacitacionController extends Controller
         return response()->json(['message' => 'Tutorial eliminado correctamente.']);
     }
 
+    // Recibe un fragmento de una carga de video.
     public function uploadChunk(Request $request)
     {
         $payload = $request->validate([
@@ -206,6 +220,7 @@ class CapacitacionController extends Controller
             return response()->json(['complete' => false, 'received' => $payload['chunk_index'], 'missing' => $missing]);
         }
 
+        // Todos los fragmentos han sido recibidos. Ensamblamos el video final.
         $extension = strtolower(pathinfo($payload['file_name'], PATHINFO_EXTENSION)) === 'webm' ? 'webm' : 'mp4';
         $finalPath = 'capacitacion/videos/'.$payload['upload_id'].'.'.$extension;
         $this->ensureLocalDirectory('capacitacion/videos');
@@ -222,6 +237,7 @@ class CapacitacionController extends Controller
                 usleep(100000);
             }
         }
+        // Se aborta si no se pudo abrir el archivo temporal para ensamblar los fragmentos.
         abort_unless(is_resource($finalHandle), 500, 'No se pudo preparar el video final. Verifica los permisos de almacenamiento.');
         for ($index = 0; $index < $payload['total_chunks']; $index++) {
             $partPath = $temporaryDirectory.DIRECTORY_SEPARATOR.$payload['upload_id'].'-'.str_pad((string) $index, 6, '0', STR_PAD_LEFT).'.part';
@@ -236,6 +252,7 @@ class CapacitacionController extends Controller
         }
         fclose($finalHandle);
 
+        // Intentamos mover el archivo ensamblado al destino final, reintentando en caso de bloqueo del sistema de archivos.
         $moved = false;
         for ($attempt = 0; $attempt < 5 && ! $moved; $attempt++) {
             $moved = @rename($stagingAbsolutePath, $finalAbsolutePath);
@@ -251,6 +268,7 @@ class CapacitacionController extends Controller
         if (! $moved) {
             @unlink($stagingAbsolutePath);
         }
+        // Se borran los fragmentos temporales y el directorio temporal.
         abort_unless($moved, 500, 'No se pudo guardar el video final. Verifica los permisos de almacenamiento.');
         abort_unless($disk->exists($finalPath), 500, 'No se pudo guardar el video final.');
         for ($index = 0; $index < $payload['total_chunks']; $index++) {
@@ -258,6 +276,7 @@ class CapacitacionController extends Controller
         }
         @rmdir($temporaryDirectory);
 
+        // Se verifica el tamaño del video final contra el límite configurado.
         $size = $disk->size($finalPath);
         $maxBytes = max(1, (int) config('filesystems.capacitacion_max_video_mb', env('CAPACITACION_MAX_VIDEO_MB', 500))) * 1024 * 1024;
         abort_if($size > $maxBytes, 422, 'El video supera el límite configurado.');
@@ -282,13 +301,17 @@ class CapacitacionController extends Controller
         }
     }
 
+    // Entrega el video autorizado completo o por rangos de bytes.
     public function stream(Request $request, CapacitacionVideo $video): Response
     {
+        // Verifica que el usuario tenga acceso al proceso del video y que el video esté activo o sea propietario/superadmin.
         abort_unless($this->processAccessible($request, $video->proceso_key), 404);
         abort_unless($video->activo || $this->isOwnerOrSuperadmin($request, $video), 404);
+        // Verifica que el archivo de video exista en el almacenamiento local.
         $disk = Storage::disk('local');
         abort_unless($disk->exists($video->video_path), 404);
 
+        // Prepara la respuesta de transmisión del video, ya sea completa o por rangos de bytes según la solicitud.
         $path = $disk->path($video->video_path);
         $contentType = $this->mimeFromName($video->video_path);
         if ($request->boolean('full')) {
@@ -302,6 +325,7 @@ class CapacitacionController extends Controller
             ]);
         }
 
+        // Prepara la transmisión parcial del video según el encabezado Range de la solicitud.
         $size = filesize($path);
         $start = 0;
         $end = $size - 1;
@@ -312,7 +336,9 @@ class CapacitacionController extends Controller
             'Cache-Control' => 'private, no-store',
         ];
 
+        // Si la solicitud incluye un encabezado Range, se procesa para determinar el rango de bytes a transmitir.
         if ($range = $request->header('Range')) {
+            // Se analiza el encabezado Range para determinar los bytes solicitados.
             if (preg_match('/bytes=(\d*)-(\d*)/', $range, $matches)) {
                 $start = $matches[1] === '' ? max(0, $size - (int) $matches[2]) : (int) $matches[1];
                 $end = $matches[2] === '' ? $end : min($end, (int) $matches[2]);
@@ -322,13 +348,16 @@ class CapacitacionController extends Controller
             }
         }
 
+        // Se calcula la longitud del rango de bytes a transmitir y se establece el encabezado Content-Length.
         $length = $end - $start + 1;
         $headers['Content-Length'] = (string) $length;
 
+        // Se devuelve una respuesta de transmisión que envía los bytes solicitados del archivo de video.
         return response()->stream(function () use ($path, $start, $length): void {
             $handle = fopen($path, 'rb');
             fseek($handle, $start);
             $remaining = $length;
+            // Se envían los bytes solicitados en fragmentos de 1 MB hasta completar el rango o llegar al final del archivo.
             while ($remaining > 0 && ! feof($handle)) {
                 $chunk = fread($handle, min(1024 * 1024, $remaining));
                 if ($chunk === false) break;
@@ -340,8 +369,10 @@ class CapacitacionController extends Controller
         }, $status, $headers);
     }
 
+    // Valida los datos de entrada para crear o actualizar un tutorial.
     private function validatePayload(Request $request, bool $update): array
     {
+        // Se determina el tamaño máximo permitido para los videos en kilobytes según la configuración del sistema.
         $maxKb = max(1, (int) config('filesystems.capacitacion_max_video_mb', env('CAPACITACION_MAX_VIDEO_MB', 500))) * 1024;
         $payload = $request->validate([
             'titulo' => 'required|string|max:180',
@@ -354,21 +385,25 @@ class CapacitacionController extends Controller
             'video' => [Rule::requiredIf(fn (): bool => ! $update && ! $request->filled('uploaded_path')), 'nullable', 'file', 'mimetypes:video/webm,video/mp4,video/quicktime', "max:{$maxKb}"],
         ]);
 
+        //  Se verifica que el módulo corresponda al proceso seleccionado para garantizar la coherencia de los datos.
         $process = collect(self::PROCESSES)->firstWhere('key', $payload['proceso_key']);
         abort_unless($process && $process['modulo'] === $payload['modulo'], 422, 'El módulo no corresponde al proceso seleccionado.');
 
         return $payload;
     }
 
+    // Determina el tipo MIME del video según su extensión de archivo.
     private function mimeFromName(string $name): string
     {
         return strtolower(pathinfo($name, PATHINFO_EXTENSION)) === 'webm' ? 'video/webm' : 'video/mp4';
     }
 
+    // Determina si el usuario tiene acceso al proceso especificado según su rol y permisos.
     private function processAccessible(Request $request, string $key): bool
     {
         if ($request->user()->hasRole('superadmin')) return true;
 
+        // Se asigna un permiso específico según el proceso para verificar si el usuario tiene acceso a ese proceso.
         $permission = match (true) {
             $key === 'clientes.consultar' => 'clientes',
             $key === 'cotizaciones.consultar' => 'cotizaciones',
@@ -383,11 +418,13 @@ class CapacitacionController extends Controller
         return $permission === null || $request->user()->can($permission);
     }
 
+    // Autoriza la gestión de un tutorial verificando permisos y propiedad.
     private function authorizeManage(Request $request, CapacitacionVideo $video, string $permission = 'capacitacion.editar'): void
     {
         abort_unless($request->user()->can($permission) && $this->isOwnerOrSuperadmin($request, $video), 403);
     }
 
+    // Determina si el usuario es propietario del tutorial o tiene rol de superadministrador.
     private function isOwnerOrSuperadmin(Request $request, CapacitacionVideo $video): bool
     {
         return $request->user()->hasRole('superadmin') || (int) $video->created_by === (int) $request->user()->id;

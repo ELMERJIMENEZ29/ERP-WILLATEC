@@ -9,6 +9,7 @@ use Illuminate\Database\Eloquent\Relations\HasMany;
 use Illuminate\Database\Eloquent\Relations\HasOne;
 use Spatie\Activitylog\Traits\LogsActivity;
 
+// Productos del catalogo interno y sus datos de inventario.
 class Producto extends Model
 {
     use Auditable, LogsActivity;

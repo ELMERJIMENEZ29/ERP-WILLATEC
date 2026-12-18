@@ -1,5 +1,7 @@
 <?php
 
+// CONTROLLER PARA AUDITORIA DEL SISTEMA
+
 namespace App\Http\Controllers\Api;
 
 use App\Http\Controllers\Controller;
@@ -36,8 +38,10 @@ class AuditoriaController extends Controller
     /**
      * List the system audit trail.
      */
+    // Funcion para listar el historial de auditoria del sistema
     public function index(Request $request): JsonResponse
     {
+        // Validar los parámetros de la solicitud
         $request->validate([
             'per_page' => 'nullable|integer|min:1|max:100',
             'event' => 'nullable|in:created,updated,deleted,uploaded',
@@ -49,63 +53,83 @@ class AuditoriaController extends Controller
             'date_to' => 'nullable|date',
         ]);
 
+        // Construir la consulta para obtener las actividades de auditoría
         $query = Activity::query()
             ->where('log_name', 'auditoria')
+            // Se incluyen las relaciones necesarias para obtener información del usuario que realizó la acción y del sujeto afectado
             ->with([
                 'causer:id,nombres,apellidos,email',
                 'subject',
             ])
+            // Se ordenan los resultados por fecha de creación descendente
             ->latest();
 
+            // Se aplican filtros según los parámetros de la solicitud
         if ($request->filled('event')) {
             $query->where('event', $request->event);
         }
 
+        // Se filtra por tipo de sujeto afectado según el parámetro 'tipo' de la solicitud
         if ($request->filled('tipo')) {
             $query->where('subject_type', $this->subjectTypes()[$request->tipo]);
         }
 
+        // Se filtra por ID del sujeto afectado según el parámetro 'subject_id' de la solicitud
         if ($request->filled('subject_id')) {
             $query->where('subject_id', $request->integer('subject_id'));
         }
 
+        // Se filtra por ID del usuario que realizó la acción según el parámetro 'causer_id' de la solicitud
         if ($request->filled('causer_id')) {
             $query->where('causer_id', $request->integer('causer_id'));
         }
 
+        // Se filtra por rango de fechas según los parámetros 'date_from' y 'date_to' de la solicitud
         if ($request->filled('date_from')) {
             $query->whereDate('created_at', '>=', $request->date('date_from'));
         }
 
+        //  Se filtra por fecha máxima según el parámetro 'date_to' de la solicitud
         if ($request->filled('date_to')) {
             $query->whereDate('created_at', '<=', $request->date('date_to'));
         }
 
+        // Se filtra por búsqueda de texto en la descripción, tipo de sujeto, propiedades y nombre del usuario que realizó la acción
         if ($request->filled('search')) {
             $search = $request->string('search')->toString();
 
+            // Se aplica la búsqueda en la descripción, tipo de sujeto, propiedades y nombre del usuario que realizó la acción
             $query->where(function ($query) use ($search): void {
                 $query->where('description', 'like', "%{$search}%")
                     ->orWhere('subject_type', 'like', "%{$search}%")
+                    // Se aplica la búsqueda en las propiedades de la actividad, utilizando una expresión específica según el tipo de base de datos
                     ->orWhereRaw($this->propertiesTextExpression().' like ?', ["%{$search}%"])
+                    // Se aplica la búsqueda en el nombre del usuario que realizó la acción, considerando diferentes tipos de usuarios mediante polimorfismo
                     ->orWhereHasMorph('causer', '*', function ($query) use ($search): void {
+                        // Se aplica la búsqueda en los campos de nombres, apellidos y correo electrónico del usuario que realizó la acción
                         $query->where('nombres', 'like', "%{$search}%")
                             ->orWhere('apellidos', 'like', "%{$search}%")
                             ->orWhere('email', 'like', "%{$search}%");
                     })
+                    // Se aplica la búsqueda en el sujeto afectado, considerando diferentes tipos de sujetos mediante polimorfismo
                     ->orWhereHasMorph('subject', '*', function ($query, string $type) use ($search): void {
+                        // Se aplica la búsqueda en los campos específicos de cada tipo de sujeto afectado
                         $this->applySubjectSearch($query, $type, $search);
                     });
             });
         }
 
+        // Se paginan los resultados según el parámetro 'per_page' de la solicitud, con un valor predeterminado de 15
         $activities = $query->paginate($request->integer('per_page', 15));
 
+        // Se devuelve la respuesta JSON con los resultados de la auditoría, formateando cada actividad según el método 'formatActivity'
         return response()->json($activities->through(fn (Activity $activity): array => $this->formatActivity($activity)));
     }
 
+    // Se define un método privado para obtener la expresión de texto adecuada para las propiedades según el tipo de base de datos
     private function propertiesTextExpression(): string
     {
+        // Se utiliza una expresión diferente según el tipo de base de datos (PostgreSQL, MySQL, MariaDB) para acceder a las propiedades de la actividad como texto
         return match (DB::connection()->getDriverName()) {
             'pgsql' => 'properties::text',
             'mysql', 'mariadb' => 'cast(properties as char)',
@@ -116,8 +140,10 @@ class AuditoriaController extends Controller
     /**
      * @return array<string, class-string>
      */
+    // Se define un método privado para obtener un arreglo que mapea los tipos de sujetos a sus respectivas clases de modelo
     private function subjectTypes(): array
     {
+        // Se devuelve un arreglo que mapea los tipos de sujetos a sus respectivas clases de modelo
         return [
             'cliente' => Cliente::class,
             'cotizacion' => Cotizacion::class,
@@ -145,8 +171,10 @@ class AuditoriaController extends Controller
         ];
     }
 
+    // Se define un método privado para aplicar la búsqueda de texto en los campos específicos de cada tipo de sujeto afectado
     private function applySubjectSearch($query, string $type, string $search): void
     {
+        // Se utiliza una expresión de coincidencia para determinar el tipo de sujeto afectado y aplicar la búsqueda en los campos correspondientes
         match ($type) {
             Cliente::class => $query->where('nombre', 'like', "%{$search}%")
                 ->orWhere('ruc', 'like', "%{$search}%")
@@ -257,12 +285,16 @@ class AuditoriaController extends Controller
     /**
      * @return array<string, mixed>
      */
+    // Se define un método privado para formatear la información de una actividad de auditoría en un arreglo asociativo
     private function formatActivity(Activity $activity): array
     {
+        // Se obtienen las propiedades de la actividad, incluyendo los atributos nuevos y antiguos
         $properties = $activity->properties ?? collect();
         $attributes = $properties->get('attributes', []);
         $old = $properties->get('old', []);
 
+        // Se devuelve un arreglo asociativo con la información formateada de la actividad, incluyendo detalles sobre la acción, 
+        //el sujeto afectado, el usuario que realizó la acción y los cambios realizados
         return [
             'id' => $activity->id,
             'accion' => $activity->event,
@@ -282,8 +314,10 @@ class AuditoriaController extends Controller
         ];
     }
 
+    // Se define un método privado para obtener la etiqueta de tipo de sujeto afectado según su clase de modelo
     private function subjectLabel(?string $subjectType): string
     {
+        // Se utiliza una expresión de coincidencia para determinar la etiqueta de tipo de sujeto afectado según su clase de modelo
         return match ($subjectType) {
             Cliente::class => 'cliente',
             Cotizacion::class => 'cotizacion',
@@ -308,17 +342,22 @@ class AuditoriaController extends Controller
             LicitacionComentario::class => 'licitacion_comentario',
             LicitacionHistorial::class => 'licitacion_historial',
             LicitacionCotizacion::class => 'licitacion_cotizacion',
+            // Se devuelve el nombre de la clase base del tipo de sujeto afectado si no coincide con ninguno de los casos anteriores
             default => class_basename($subjectType ?? 'sistema'),
         };
     }
 
+    // Se define un método privado para obtener el nombre del sujeto afectado según su tipo y sus propiedades
     private function subjectName(Activity $activity): ?string
     {
+        // Se obtiene el sujeto afectado de la actividad y sus propiedades, incluyendo los atributos nuevos y antiguos
         $subject = $activity->subject;
         $attributes = $activity->properties?->get('attributes', []) ?? [];
         $old = $activity->properties?->get('old', []) ?? [];
+        // Se combinan los atributos antiguos y nuevos para obtener un arreglo completo de valores
         $values = array_merge($old, $attributes);
 
+        // Se utiliza una expresión de coincidencia para determinar el nombre del sujeto afectado según su tipo y sus propiedades
         return match ($activity->subject_type) {
             Cliente::class => $subject?->nombre ?? $values['nombre'] ?? null,
             Cotizacion::class => $subject?->numero ?? $values['numero'] ?? null,
@@ -347,12 +386,15 @@ class AuditoriaController extends Controller
         };
     }
 
+    // Se define un método privado para obtener el nombre completo del usuario que realizó la acción (causer) de la actividad
     private function causerName(Activity $activity): ?string
     {
+        // Se verifica si el usuario que realizó la acción (causer) existe; si no, se devuelve null
         if (! $activity->causer) {
             return null;
         }
 
+        // Se devuelve el nombre completo del usuario que realizó la acción, combinando sus nombres y apellidos, y eliminando espacios en blanco adicionales
         return trim("{$activity->causer->nombres} {$activity->causer->apellidos}");
     }
 
@@ -361,13 +403,19 @@ class AuditoriaController extends Controller
      * @param  array<string, mixed>  $old
      * @return array<int, array<string, mixed>>
      */
+    // Se define un método privado para formatear los cambios realizados en una actividad de auditoría, comparando los atributos nuevos y antiguos
     private function formatChanges(array $attributes, array $old): array
     {
+        // Se verifica si no hay atributos nuevos pero sí hay atributos antiguos; en ese caso, 
+        // se llenan los atributos nuevos con claves de los atributos antiguos y valores nulos
         if ($attributes === [] && $old !== []) {
             $attributes = array_fill_keys(array_keys($old), null);
         }
 
+        // Se utiliza la función collect() para crear una colección a partir de los atributos nuevos, 
+        // y se mapea cada atributo para generar un arreglo con el campo, el valor antiguo y el valor nuevo
         return collect($attributes)
+            // Se mapea cada atributo para generar un arreglo con el campo, el valor antiguo y el valor nuevo
             ->map(fn (mixed $newValue, string $field): array => [
                 'campo' => $field,
                 'antes' => $old[$field] ?? null,

@@ -6,6 +6,7 @@ use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Relations\BelongsTo;
 use Illuminate\Database\Eloquent\Relations\HasMany;
 
+// Cabecera del flujo de ordenes de compra.
 class OrdenCompra extends Model
 {
     protected $fillable = [

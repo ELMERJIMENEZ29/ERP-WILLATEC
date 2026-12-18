@@ -5,6 +5,7 @@ namespace App\Models;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Relations\BelongsTo;
 
+// Distribucion de una partida por destino de entrega.
 class CotizacionItemDestino extends Model
 {
     protected $table = 'cotizacion_item_destinos';

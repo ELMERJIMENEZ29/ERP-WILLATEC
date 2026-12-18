@@ -12,6 +12,7 @@ use Illuminate\Notifications\Notifiable;
 use Laravel\Sanctum\HasApiTokens;
 use Spatie\Permission\Traits\HasRoles;
 
+// Cuentas de usuario, roles y datos de autenticacion.
 class User extends Authenticatable
 {
     /** @use HasFactory<UserFactory> */

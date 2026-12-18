@@ -4,6 +4,7 @@ namespace App\Models;
 
 use Illuminate\Database\Eloquent\Model;
 
+// Registro de operaciones de sincronizacion con WooCommerce.
 class WooCommerceSyncLog extends Model
 {
     protected $table = 'woocommerce_sync_logs';

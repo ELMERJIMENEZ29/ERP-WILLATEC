@@ -8,6 +8,7 @@ use Illuminate\Database\Eloquent\Relations\BelongsTo;
 use Illuminate\Support\Facades\Storage;
 use Spatie\Activitylog\Traits\LogsActivity;
 
+// Documentos asociados a un servicio de hosting.
 class HostingDocumento extends Model
 {
     use Auditable, LogsActivity;
@@ -35,6 +36,7 @@ class HostingDocumento extends Model
         return $this->belongsTo(User::class, 'created_by');
     }
 
+    // Expone la URL correspondiente a la ruta del documento.
     public function getUrlAttribute(): ?string
     {
         return $this->path ? Storage::disk('public')->url($this->path) : null;

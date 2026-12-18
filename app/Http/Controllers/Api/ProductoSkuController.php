@@ -6,6 +6,7 @@ use App\Http\Controllers\Controller;
 use App\Services\ProductoSkuNormalizationService;
 use Illuminate\Http\Request;
 
+// Previsualiza y aplica la normalizacion de SKU del catalogo.
 class ProductoSkuController extends Controller
 {
     public function preview(Request $request, ProductoSkuNormalizationService $service)

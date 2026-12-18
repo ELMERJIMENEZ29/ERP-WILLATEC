@@ -17,6 +17,7 @@ use Illuminate\Support\Collection;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Storage;
 
+// Prepara y mantiene ordenes emitidas a proveedores, sus documentos y su PDF.
 class OcEmitidaController extends Controller
 {
     public function preview(Cotizacion $cotizacion)
@@ -42,6 +43,7 @@ class OcEmitidaController extends Controller
         ]);
     }
 
+    // Devuelve los items de cotizacion agrupados por proveedor.
     public function itemsPorProveedorResponse(Request $request, Cotizacion $cotizacion)
     {
         $validated = $request->validate([
@@ -61,6 +63,7 @@ class OcEmitidaController extends Controller
         ]);
     }
 
+    // Lista ordenes emitidas.
     public function index(Request $request)
     {
         $request->validate([
@@ -118,6 +121,7 @@ class OcEmitidaController extends Controller
         ]);
     }
 
+    // Consulta el detalle de ordenes emitidas.
     public function show(OcEmitida $ocEmitida)
     {
         return response()->json(
@@ -125,6 +129,7 @@ class OcEmitidaController extends Controller
         );
     }
 
+    // Registra ordenes emitidas.
     public function store(Request $request)
     {
         $validated = $request->validate([
@@ -178,6 +183,7 @@ class OcEmitidaController extends Controller
         ], 201);
     }
 
+    // Actualiza ordenes emitidas.
     public function update(Request $request, OcEmitida $ocEmitida)
     {
         $this->ensureCanEditOc($request, $ocEmitida);

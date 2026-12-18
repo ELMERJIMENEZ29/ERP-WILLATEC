@@ -6,8 +6,10 @@ use App\Models\RequerimientoCompra;
 use Illuminate\Foundation\Http\FormRequest;
 use Illuminate\Validation\Rule;
 
+// Valida el alta de un requerimiento de compra.
 class StoreRequerimientoCompraRequest extends FormRequest
 {
+    // Este formulario no impone una comprobacion adicional de permisos.
     public function authorize(): bool
     {
         return true;
@@ -16,6 +18,7 @@ class StoreRequerimientoCompraRequest extends FormRequest
     /**
      * @return array<string, mixed>
      */
+    // Comprueba el origen y exige al menos un item con descripcion y cantidad positiva.
     public function rules(): array
     {
         return [

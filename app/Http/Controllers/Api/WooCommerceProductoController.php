@@ -10,6 +10,7 @@ use App\Models\WooCommerceSyncLog;
 use App\Services\WooCommerce\WooCommerceService;
 use Illuminate\Http\Request;
 
+// Vincula productos con WooCommerce y sincroniza existencias.
 class WooCommerceProductoController extends Controller
 {
     public function mapear(MapearWooCommerceProductoRequest $request)

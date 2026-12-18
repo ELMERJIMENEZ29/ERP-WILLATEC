@@ -10,6 +10,7 @@ use Illuminate\Database\Eloquent\Relations\HasOne;
 use Illuminate\Support\Str;
 use Spatie\Activitylog\Traits\LogsActivity;
 
+// Catalogo externo reutilizable en cotizaciones.
 class ProductoExterno extends Model
 {
     use Auditable, LogsActivity;

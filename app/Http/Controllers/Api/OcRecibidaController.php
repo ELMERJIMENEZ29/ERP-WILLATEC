@@ -24,6 +24,7 @@ use Illuminate\Support\Facades\Schema;
 use Illuminate\Support\Facades\Storage;
 use Illuminate\Validation\ValidationException;
 
+// Registra ordenes de clientes, sus partidas y documentos de recepcion.
 class OcRecibidaController extends Controller
 {
     public function preview(Cotizacion $cotizacion)
@@ -66,6 +67,7 @@ class OcRecibidaController extends Controller
         ]);
     }
 
+    // Lista ordenes recibidas.
     public function index(Request $request)
     {
         $request->validate([
@@ -127,6 +129,7 @@ class OcRecibidaController extends Controller
         ]);
     }
 
+    // Consulta el detalle de ordenes recibidas.
     public function show(Request $request, OcRecibida $ocRecibida)
     {
         // Recalcula la cobertura al abrir la OC para reflejar entradas, devoluciones
@@ -170,6 +173,7 @@ class OcRecibidaController extends Controller
         ]);
     }
 
+    // Registra ordenes recibidas.
     public function store(Request $request)
     {
         $this->normalizeBooleanItemFields($request, ['seleccionado']);

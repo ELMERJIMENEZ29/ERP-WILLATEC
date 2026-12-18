@@ -10,6 +10,7 @@ use Illuminate\Mail\Mailables\Content;
 use Illuminate\Mail\Mailables\Envelope;
 use Illuminate\Queue\SerializesModels;
 
+// Correo de agradecimiento por renovar un servicio de hosting.
 class HostingRenovacionGracias extends Mailable
 {
     use Queueable, SerializesModels;
@@ -18,6 +19,7 @@ class HostingRenovacionGracias extends Mailable
         public Hosting $hosting,
     ) {}
 
+    // Usa el remitente de hosting y el dominio en el asunto.
     public function envelope(): Envelope
     {
         return new Envelope(
@@ -29,6 +31,7 @@ class HostingRenovacionGracias extends Mailable
         );
     }
 
+    // Selecciona la plantilla de agradecimiento para hosting.
     public function content(): Content
     {
         return new Content(

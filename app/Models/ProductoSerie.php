@@ -6,6 +6,7 @@ use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Relations\BelongsTo;
 use Illuminate\Database\Eloquent\Relations\BelongsToMany;
 
+// Unidades de inventario identificadas por numero de serie.
 class ProductoSerie extends Model
 {
     public const ESTADO_DISPONIBLE = 'disponible';

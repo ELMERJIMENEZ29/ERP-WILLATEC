@@ -6,8 +6,10 @@ use Closure;
 use Illuminate\Http\Request;
 use Symfony\Component\HttpFoundation\Response;
 
+// Limita la vigencia de los tokens de acceso por inactividad.
 class EnsureAccessTokenIsNotIdle
 {
+    // Revoca los tokens inactivos y registra la actividad de las solicitudes que continuan.
     public function handle(Request $request, Closure $next): Response
     {
         $user = $request->user();

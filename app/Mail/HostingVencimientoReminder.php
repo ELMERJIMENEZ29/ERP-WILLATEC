@@ -10,6 +10,7 @@ use Illuminate\Mail\Mailables\Content;
 use Illuminate\Mail\Mailables\Envelope;
 use Illuminate\Queue\SerializesModels;
 
+// Recordatorio de vencimiento de un servicio de hosting.
 class HostingVencimientoReminder extends Mailable
 {
     use Queueable, SerializesModels;
@@ -19,6 +20,7 @@ class HostingVencimientoReminder extends Mailable
         public int $diasRestantes,
     ) {}
 
+    // Distingue el vencimiento de hoy de un aviso con dias restantes.
     public function envelope(): Envelope
     {
         $subjectPrefix = $this->diasRestantes === 0
@@ -34,6 +36,7 @@ class HostingVencimientoReminder extends Mailable
         );
     }
 
+    // Selecciona la plantilla de vencimiento para hosting.
     public function content(): Content
     {
         return new Content(

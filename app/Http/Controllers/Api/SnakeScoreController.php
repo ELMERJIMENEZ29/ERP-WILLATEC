@@ -6,8 +6,10 @@ use App\Http\Controllers\Controller;
 use App\Models\SnakeScore;
 use Illuminate\Http\Request;
 
+// Consulta y registra puntuaciones del juego Snake.
 class SnakeScoreController extends Controller
 {
+    // Lista puntuaciones de Snake.
     public function index()
     {
         $scores = SnakeScore::query()
@@ -27,6 +29,7 @@ class SnakeScoreController extends Controller
         return response()->json($scores);
     }
 
+    // Registra puntuaciones de Snake.
     public function store(Request $request)
     {
         $data = $request->validate([

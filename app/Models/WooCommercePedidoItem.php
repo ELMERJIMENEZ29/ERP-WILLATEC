@@ -5,6 +5,7 @@ namespace App\Models;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Relations\BelongsTo;
 
+// Partidas de un pedido de WooCommerce.
 class WooCommercePedidoItem extends Model
 {
     public const MATCH_PENDIENTE = 'pendiente';
