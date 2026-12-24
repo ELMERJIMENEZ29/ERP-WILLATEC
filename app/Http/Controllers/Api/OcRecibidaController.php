@@ -15,6 +15,7 @@ use App\Models\Producto;
 use App\Models\ProductoSerie;
 use App\Models\User;
 use App\Notifications\OcRecibidaRegistradaNotification;
+use App\Services\DisponibilidadOcService;
 use App\Services\InventarioService;
 use App\Services\RequerimientoCompraService;
 use Illuminate\Http\Request;
@@ -130,28 +131,18 @@ class OcRecibidaController extends Controller
 
     public function show(Request $request, OcRecibida $ocRecibida)
     {
-        // Recalcula la cobertura al abrir la OC para reflejar entradas, devoluciones
-        // y reversiones de Kardex que hayan liberado stock nuevamente.
-        $this->sincronizarCompradoConInventario($ocRecibida, $request);
-
-        return response()->json(
-            $ocRecibida->load([
+        $ocRecibida->load([
                 'items.cotizacionItem.proveedores',
                 'documentosAdicionales',
-                'items.cotizacionItem.producto.series' => fn ($query) => $query
-                    ->select(['id', 'producto_id', 'serie', 'factura_numero', 'estado', 'fecha_ingreso', 'fecha_salida', 'oc_recibida_id', 'cotizacion_item_id'])
-                    ->where(function ($seriesQuery) use ($ocRecibida): void {
-                        $seriesQuery->where('estado', ProductoSerie::ESTADO_DISPONIBLE)
-                            ->orWhere('oc_recibida_id', $ocRecibida->id);
-                    })
-                    ->latest(),
                 'cotizacion',
                 'cliente',
                 'requerimientosCompra:id,oc_recibida_id,estado,numero',
                 'requerimientosCompra.items:id,requerimiento_compra_id,oc_recibida_item_id',
                 'usuario:id,nombres,apellidos,email',
-            ])
-        );
+        ]);
+        app(DisponibilidadOcService::class)->cargarCobertura($ocRecibida);
+
+        return response()->json($ocRecibida);
     }
 
     public function updateFechaRecepcion(Request $request, OcRecibida $ocRecibida)
@@ -420,7 +411,7 @@ class OcRecibidaController extends Controller
             ], 422);
         }
 
-        if ($item->cotizacionItem?->producto_id) {
+        if ($item->productoInventarioId()) {
             return response()->json([
                 'message' => 'Este item ya esta asociado a un producto interno.',
             ], 422);
@@ -493,7 +484,7 @@ class OcRecibidaController extends Controller
             $monedaId = $ocRecibida->cotizacion?->moneda_id;
 
             foreach ($ocRecibida->items->where('seleccionado', true) as $item) {
-                $productoId = $item->cotizacionItem?->producto_id;
+                $productoId = $item->productoInventarioId();
 
                 if (! $productoId) {
                     $item->forceFill([
@@ -511,16 +502,16 @@ class OcRecibidaController extends Controller
                     ]);
                 }
 
-                $reservaKey = "oc-recibida:{$ocRecibida->id}:reserva:cotizacion-item:{$item->cotizacion_item_id}";
+                $restante = app(DisponibilidadOcService::class)->reservaRestante($ocRecibida->id, $item->cotizacion_item_id, (float) $item->atencionItems()->where('estado', 'entregado')->sum('cantidad_entregada'));
                 $liberacionKey = "oc-recibida:{$ocRecibida->id}:liberacion-reserva:cotizacion-item:{$item->cotizacion_item_id}";
 
                 if (
-                    InventarioMovimiento::query()->where('idempotency_key', $reservaKey)->exists() &&
+                    $restante > 0 &&
                     ! InventarioMovimiento::query()->where('idempotency_key', $liberacionKey)->exists()
                 ) {
                     $inventarioService->liberarReserva(
                         productoId: (int) $productoId,
-                        cantidad: (float) $item->cantidad_recibida,
+                        cantidad: $restante,
                         referenciaTipo: 'oc_recibida_cancelada',
                         referenciaId: $ocRecibida->id,
                         origen: 'orden_compra',
@@ -710,7 +701,7 @@ class OcRecibidaController extends Controller
         $monedaId = $ocRecibida->cotizacion?->moneda_id;
 
         foreach ($ocRecibida->items->where('seleccionado', true) as $item) {
-            $productoId = $item->cotizacionItem?->producto_id;
+            $productoId = $item->productoInventarioId();
             $idempotencyKey = "oc-recibida:{$ocRecibida->id}:reserva:cotizacion-item:{$item->cotizacion_item_id}";
 
             if (! $productoId || $item->entregado) {
@@ -827,60 +818,6 @@ class OcRecibidaController extends Controller
             ->exists();
     }
 
-    private function sincronizarCompradoConInventario(OcRecibida $ocRecibida, ?Request $request = null): void
-    {
-        if ($ocRecibida->estado === OcRecibida::ESTADO_CANCELADO) {
-            return;
-        }
-
-        $inventarioService = app(InventarioService::class);
-        $ocRecibida->loadMissing(['cotizacion', 'items.cotizacionItem']);
-        $changed = false;
-
-        foreach ($ocRecibida->items->where('seleccionado', true) as $item) {
-            $productoId = $item->cotizacionItem?->producto_id;
-            $reservaKey = "oc-recibida:{$ocRecibida->id}:reserva:cotizacion-item:{$item->cotizacion_item_id}";
-            $compradoReal = $productoId && $this->tieneMovimientoInventario($reservaKey);
-
-            if ($productoId && ! $compradoReal && ! $item->entregado) {
-                try {
-                    $inventarioService->reservarStock(
-                        productoId: (int) $productoId,
-                        cantidad: (float) $item->cantidad_recibida,
-                        referenciaTipo: 'oc_recibida',
-                        referenciaId: $ocRecibida->id,
-                        origen: 'orden_compra',
-                        idempotencyKey: $reservaKey,
-                        createdBy: $request?->user()?->id,
-                        observacion: "Reserva automatica por stock disponible para OC recibida {$ocRecibida->numero}",
-                        ipOrigen: $request?->ip(),
-                        userAgent: $request?->userAgent(),
-                        monedaId: $ocRecibida->cotizacion?->moneda_id
-                    );
-
-                    $compradoReal = true;
-                } catch (ValidationException) {
-                    $compradoReal = false;
-                }
-            }
-
-            if ((bool) $item->comprado === (bool) $compradoReal && ($compradoReal || ! $item->entregado)) {
-                continue;
-            }
-
-            $item->forceFill([
-                'comprado' => (bool) $compradoReal,
-                'entregado' => $compradoReal ? (bool) $item->entregado : false,
-            ])->save();
-
-            $changed = true;
-        }
-
-        if ($changed) {
-            $this->actualizarEstadoOc($ocRecibida->refresh()->load('items'));
-        }
-    }
-
     private function registrarSalidaAtendida(OcRecibida $ocRecibida, Request $request, array $itemsPayload = []): void
     {
         $inventarioService = app(InventarioService::class);
@@ -889,7 +826,7 @@ class OcRecibidaController extends Controller
         $itemsPayloadById = collect($itemsPayload)->keyBy(fn (array $item): int => (int) $item['id']);
 
         foreach ($ocRecibida->items->where('seleccionado', true) as $item) {
-            $productoId = $item->cotizacionItem?->producto_id;
+            $productoId = $item->productoInventarioId();
             $itemPayload = $itemsPayloadById->get((int) $item->id, []);
             $productoSerieIds = $itemPayload['producto_serie_ids'] ?? [];
 
@@ -945,7 +882,7 @@ class OcRecibidaController extends Controller
         }
 
         foreach ($ocRecibida->items->where('seleccionado', true) as $item) {
-            $productoId = $item->cotizacionItem?->producto_id;
+            $productoId = $item->productoInventarioId();
 
             if (! $productoId) {
                 continue;
@@ -991,7 +928,7 @@ class OcRecibidaController extends Controller
 
     private function sincronizarSeriesItemEntrega(OcRecibida $ocRecibida, OcRecibidaItem $item, array $itemData): void
     {
-        $productoId = $item->cotizacionItem?->producto_id;
+        $productoId = $item->productoInventarioId();
 
         if (! $productoId) {
             return;
@@ -1115,7 +1052,7 @@ class OcRecibidaController extends Controller
      */
     private function seriesReservadasParaItem(OcRecibida $ocRecibida, OcRecibidaItem $item): array
     {
-        $productoId = $item->cotizacionItem?->producto_id;
+        $productoId = $item->productoInventarioId();
 
         if (! $productoId) {
             return [];

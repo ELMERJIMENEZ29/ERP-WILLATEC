@@ -7,6 +7,7 @@ use App\Models\OcAtencion;
 use App\Models\OcAtencionItem;
 use App\Models\OcRecibida;
 use App\Models\OcRecibidaItem;
+use App\Models\Producto;
 use App\Models\ProductoSerie;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\DB;
@@ -34,6 +35,13 @@ class OcAtencionService
                 ]);
             }
 
+            // Bloquear el inventario en el mismo orden para preparaciones de OC competidoras.
+            $ocRecibida->loadMissing('items.cotizacionItem.productoExterno:id,producto_id');
+            $productos = $ocRecibida->items->whereIn('id', array_column($data['items'], 'oc_recibida_item_id'))
+                ->map(fn ($item) => $item->productoInventarioId())->filter()->unique()->sort()->values();
+            Producto::query()->whereIn('id', $productos)->orderBy('id')->lockForUpdate()->get();
+            $this->disponibilidad->cargarCobertura($ocRecibida);
+
             $atencion = OcAtencion::create([
                 'oc_recibida_id' => $ocRecibida->id,
                 'numero' => $this->generarNumero(),
@@ -56,16 +64,21 @@ class OcAtencionService
                     ]);
                 }
 
-                $productoId = $ocItem->cotizacionItem?->producto_id;
-
-                if (! $productoId || ! $ocItem->comprado) {
+                $productoId = $ocItem->productoInventarioId();
+                if (! $productoId || ! $ocItem->cotizacionItem?->producto) {
                     throw ValidationException::withMessages([
-                        'items' => "El item {$ocItem->descripcion} aun no tiene stock cubierto o asegurado.",
+                        'items' => "Asocia un producto de inventario a {$ocItem->descripcion} antes de preparar.",
                     ]);
                 }
 
                 $cantidad = round((float) $itemData['cantidad'], 2);
                 $this->validarCantidadPendiente($ocItem, $cantidad);
+                if ($cantidad > $ocItem->cantidad_preparable) {
+                    throw ValidationException::withMessages([
+                        'stock' => "{$ocItem->descripcion}: solo se pueden preparar {$ocItem->cantidad_preparable} unidades.",
+                    ]);
+                }
+                $this->reservarFaltante($ocRecibida, $ocItem, $productoId, $cantidad, $request);
                 $this->validarReservaVigente($ocItem, $cantidad);
 
                 $atencionItem = OcAtencionItem::create([
@@ -88,7 +101,7 @@ class OcAtencionService
                     ->values()
                     ->all();
 
-                if ($serieIds !== []) {
+                if ($serieIds !== [] || $ocItem->cotizacionItem->producto->controla_series) {
                     $this->validarSeriesParaItem($atencionItem, $serieIds, $cantidad);
                     $atencionItem->series()->sync($serieIds);
                 }
@@ -146,7 +159,7 @@ class OcAtencionService
 
                 $cantidad = (float) $atencionItem->cantidad;
                 $this->validarCantidadEntregadaPendiente($atencionItem, $cantidad);
-                $productoId = $atencionItem->producto_id ?: $ocItem->cotizacionItem?->producto_id;
+                $productoId = $atencionItem->producto_id ?: $ocItem->productoInventarioId();
 
                 if (! $productoId) {
                     throw ValidationException::withMessages([
@@ -241,6 +254,36 @@ class OcAtencionService
         });
     }
 
+    private function reservarFaltante(OcRecibida $orden, OcRecibidaItem $item, int $productoId, float $cantidad, Request $request): void
+    {
+        $faltante = round($cantidad - (float) $item->cantidad_reservada_propia, 2);
+        $acumulado = $this->disponibilidad->cantidadReservada($orden->id, $item->cotizacion_item_id);
+        if ($faltante > 0) {
+            $clave = "oc-recibida:{$orden->id}:reserva:cotizacion-item:{$item->cotizacion_item_id}";
+            if ($acumulado > 0) {
+                $clave .= ':adicional:'.(int) round($acumulado * 100);
+            }
+            $this->inventarioService->reservarStock(
+                productoId: $productoId,
+                cantidad: $faltante,
+                referenciaTipo: 'oc_recibida',
+                referenciaId: $orden->id,
+                origen: 'orden_compra',
+                idempotencyKey: $clave,
+                createdBy: $request->user()?->id,
+                observacion: "Reserva para preparar la OC {$orden->numero}",
+                ipOrigen: $request->ip(),
+                userAgent: $request->userAgent(),
+                monedaId: $orden->cotizacion?->moneda_id,
+            );
+        }
+
+        // La cobertura persistida requiere reserva real. La entrega se marca solo al confirmar.
+        if (! $item->comprado && $acumulado + max(0, $faltante) >= (float) $item->cantidad_recibida) {
+            OcRecibidaItem::query()->whereKey($item->id)->update(['comprado' => true]);
+        }
+    }
+
     private function validarReservaVigente(OcRecibidaItem $item, float $cantidad): void
     {
         $entregado = (float) $item->atencionItems()->where('estado', OcAtencionItem::ESTADO_ENTREGADO)->sum('cantidad_entregada');
@@ -316,10 +359,14 @@ class OcAtencionService
         }
 
         $productoId = (int) $atencionItem->producto_id;
-        $seriesInvalidas = $series->filter(fn (ProductoSerie $serie): bool => (int) $serie->producto_id !== $productoId);
+        $seriesInvalidas = $series->filter(fn (ProductoSerie $serie): bool => (int) $serie->producto_id !== $productoId
+            || ($serie->estado !== ProductoSerie::ESTADO_DISPONIBLE
+                && ! ($serie->estado === ProductoSerie::ESTADO_RESERVADO
+                    && (int) $serie->oc_recibida_id === (int) $atencionItem->ocRecibidaItem->oc_recibida_id
+                    && (int) $serie->cotizacion_item_id === (int) $atencionItem->ocRecibidaItem->cotizacion_item_id)));
 
         if ($seriesInvalidas->isNotEmpty()) {
-            throw ValidationException::withMessages(['producto_serie_ids' => 'Una o mas series no pertenecen al producto seleccionado.']);
+            throw ValidationException::withMessages(['producto_serie_ids' => 'Una o más series no están disponibles para este producto y esta OC.']);
         }
 
         $seriesUsadas = ProductoSerie::query()

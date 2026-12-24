@@ -36,6 +36,15 @@ class OcRecibidaItem extends Model
         return $this->belongsTo(CotizacionItem::class);
     }
 
+    public function productoInventarioId(): ?int
+    {
+        // La recepción puede convertir el producto externo después de emitir la cotización.
+        $linea = $this->cotizacionItem;
+        $id = $linea?->producto_id ?? $linea?->productoExterno?->producto_id;
+
+        return $id ? (int) $id : null;
+    }
+
     public function atencionItems(): HasMany
     {
         return $this->hasMany(OcAtencionItem::class);

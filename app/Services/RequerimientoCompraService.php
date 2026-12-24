@@ -135,7 +135,7 @@ class RequerimientoCompraService
                 return [
                     'oc_recibida_item_id' => $item->id,
                     'cotizacion_item_id' => $item->cotizacion_item_id,
-                    'producto_id' => $cotizacionItem?->producto_id,
+                    'producto_id' => $item->productoInventarioId(),
                     'producto_externo_id' => $cotizacionItem?->producto_externo_id,
                     'descripcion' => $item->descripcion ?: $cotizacionItem?->descripcion ?: 'Item sin descripcion',
                     'cantidad_solicitada' => $solicitado,
@@ -150,12 +150,10 @@ class RequerimientoCompraService
 
     private function cantidadCubiertaPorStock(OcRecibidaItem $item): float
     {
-        $reservaKey = "oc-recibida:{$item->oc_recibida_id}:reserva:cotizacion-item:{$item->cotizacion_item_id}";
+
         $salidaKey = "oc-recibida:{$item->oc_recibida_id}:salida:cotizacion-item:{$item->cotizacion_item_id}";
 
-        $reservadoLegacy = (float) InventarioMovimiento::query()
-            ->where('idempotency_key', $reservaKey)
-            ->sum('cantidad');
+        $reservadoLegacy = app(DisponibilidadOcService::class)->cantidadReservada($item->oc_recibida_id, $item->cotizacion_item_id);
 
         $salidaLegacy = (float) InventarioMovimiento::query()
             ->where('idempotency_key', $salidaKey)
@@ -164,7 +162,7 @@ class RequerimientoCompraService
         $salidaAtenciones = (float) InventarioMovimiento::query()
             ->where('referencia_tipo', 'oc_atencion')
             ->where('tipo_movimiento', InventarioMovimiento::TIPO_SALIDA)
-            ->where('producto_id', $item->cotizacionItem?->producto_id)
+            ->where('producto_id', $item->productoInventarioId())
             ->whereHas('ocAtencionItem', fn ($query) => $query->where('oc_recibida_item_id', $item->id))
             ->sum('cantidad');
 

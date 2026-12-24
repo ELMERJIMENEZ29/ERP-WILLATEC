@@ -354,3 +354,76 @@ test('dos órdenes compiten sin apropiarse de la reserva ajena', function (bool 
     ])->assertUnprocessable();
     $this->assertDatabaseMissing('inventario_movimientos', ['tipo_movimiento' => 'salida']);
 })->with(['con series' => [true], 'sin series' => [false]]);
+
+test('prepara desde el producto externo ya ingresado sin modificar la cotización ni adelantar entrega', function (bool $conSeries) {
+    $base = crearBaseAtencionConSeries();
+    $producto = $base['producto'];
+    if (! $conSeries) {
+        $base['series']->each->delete();
+    }
+    $producto->update(['controla_series' => $conSeries]);
+    $externo = \App\Models\ProductoExterno::create([
+        'descripcion' => 'Articulo externo pendiente de ingreso', 'moneda_id' => $producto->moneda_id,
+    ]);
+    $base['item']->update(['producto_id' => null, 'producto_externo_id' => $externo->id]);
+    $base['ventas']->givePermissionTo(\Spatie\Permission\Models\Permission::findOrCreate('ordenes_compra.consultar', 'web'));
+    Sanctum::actingAs($base['ventas']);
+    $this->postJson('/api/oc-recibidas', [
+        'cotizacion_id' => $base['cotizacion']->id, 'fecha_recepcion' => '2026-08-12',
+        'items' => [['cotizacion_item_id' => $base['item']->id, 'seleccionado' => true, 'cantidad_recibida' => 3]],
+    ])->assertCreated();
+    $orden = OcRecibida::query()->firstOrFail();
+    $linea = $orden->items()->firstOrFail();
+    $externo->update(['producto_id' => $producto->id]);
+    $this->getJson("/api/oc-recibidas/{$orden->id}")->assertOk()
+        ->assertJsonPath('items.0.producto_inventario_id', $producto->id)
+        ->assertJsonPath('items.0.stock_cubierto', true)
+        ->assertJsonPath('items.0.cantidad_preparable', 3)
+        ->assertJsonCount($conSeries ? 3 : 0, 'items.0.cotizacion_item.producto.series');
+    expect((float) $producto->fresh()->stock_reservado)->toBe(0.0)
+        ->and($base['item']->fresh()->producto_id)->toBeNull();
+
+    Sanctum::actingAs($base['logistica']);
+    $url = "/api/oc-recibidas/{$orden->id}/atenciones";
+    $datos = ['oc_recibida_item_id' => $linea->id, 'cantidad' => 3];
+    if ($conSeries) {
+        $this->postJson($url, ['items' => [$datos]])->assertUnprocessable();
+        expect((float) $producto->fresh()->stock_reservado)->toBe(0.0);
+        $datos['producto_serie_ids'] = $base['series']->pluck('id')->all();
+    }
+    $this->postJson($url, ['items' => [$datos]])->assertCreated();
+    expect($linea->fresh()->comprado)->toBeTrue()
+        ->and($linea->fresh()->entregado)->toBeFalse()
+        ->and((float) $producto->fresh()->stock_reservado)->toBe(3.0)
+        ->and((float) $producto->fresh()->stock_actual)->toBe(3.0);
+    $this->postJson($url, ['items' => [$datos]])->assertUnprocessable();
+    $this->assertDatabaseMissing('inventario_movimientos', ['tipo_movimiento' => 'salida']);
+})->with([true, false]);
+
+test('distingue una reserva parcial de la cobertura completa y solo reserva el faltante', function () {
+    $base = crearBaseAtencionConSeries();
+    $producto = $base['producto'];
+    $producto->update(['controla_series' => true]);
+    $base['ventas']->givePermissionTo(\Spatie\Permission\Models\Permission::findOrCreate('ordenes_compra.consultar', 'web'));
+    Sanctum::actingAs($base['ventas']);
+    $this->postJson('/api/oc-recibidas', [
+        'cotizacion_id' => $base['cotizacion']->id, 'fecha_recepcion' => '2026-08-12',
+        'items' => [['cotizacion_item_id' => $base['item']->id, 'seleccionado' => true, 'cantidad_recibida' => 4]],
+    ])->assertCreated();
+    $orden = OcRecibida::query()->firstOrFail();
+    $item = $orden->items()->firstOrFail();
+    $this->getJson("/api/oc-recibidas/{$orden->id}")->assertOk()
+        ->assertJsonPath('items.0.stock_cubierto', false)
+        ->assertJsonPath('items.0.cantidad_preparable', 3);
+    app(\App\Services\InventarioService::class)->registrarEntrada(productoId: $producto->id, cantidad: 1, series: ['SER-NUEVA']);
+    $this->getJson("/api/oc-recibidas/{$orden->id}")->assertOk()
+        ->assertJsonPath('items.0.stock_cubierto', true)->assertJsonPath('items.0.cantidad_preparable', 4);
+    Sanctum::actingAs($base['logistica']);
+    $this->postJson("/api/oc-recibidas/{$orden->id}/atenciones", ['items' => [[
+        'oc_recibida_item_id' => $item->id, 'cantidad' => 4,
+        'producto_serie_ids' => $producto->series()->pluck('id')->all(),
+    ]]])->assertCreated();
+    expect((float) $producto->fresh()->stock_reservado)->toBe(4.0)
+        ->and((float) $producto->fresh()->stock_actual)->toBe(4.0)
+        ->and($item->fresh()->entregado)->toBeFalse();
+});
