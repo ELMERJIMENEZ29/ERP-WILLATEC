@@ -104,6 +104,15 @@ class LicenciaController extends Controller
     }
 
     // Consulta el detalle de licencias.
+    public function recordatorios(Request $request, Licencia $licencia)
+    {
+        $datos = $request->validate(['recordatorios_activos' => 'required|boolean']);
+        $licencia->recordatorios_activos = (bool) $datos['recordatorios_activos'];
+        $licencia->saveOrFail();
+
+        return response()->json(['recordatorios_activos' => $licencia->recordatorios_activos]);
+    }
+
     public function show(Licencia $licencia)
     {
         return response()->json(

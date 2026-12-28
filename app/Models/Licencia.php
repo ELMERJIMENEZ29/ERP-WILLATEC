@@ -33,12 +33,15 @@ class Licencia extends Model
         'renovacion_programada_por',
     ];
 
+    protected $attributes = ['recordatorios_activos' => true];
+
     protected $casts = [
         'cantidad' => 'integer',
         'precio_sin_igv' => 'decimal:2',
         'suscripcion_meses' => 'integer',
         'fecha_inicio' => 'date:Y-m-d',
         'fecha_renovacion' => 'date:Y-m-d',
+        'recordatorios_activos' => 'boolean',
         'renovacion_programada' => 'boolean',
         'renovacion_meses' => 'integer',
         'renovacion_programada_para' => 'date:Y-m-d',

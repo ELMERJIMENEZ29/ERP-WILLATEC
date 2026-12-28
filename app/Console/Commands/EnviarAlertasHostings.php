@@ -38,6 +38,7 @@ class EnviarAlertasHostings extends Command
 
         // SE CONSULTAN LOS HOSTINGS QUE NO TIENEN RENOVACIÓN PROGRAMADA Y CUYA FECHA DE RENOVACIÓN ESTÁ DENTRO DEL RANGO DE 90 DÍAS A PARTIR DE LA FECHA DE REFERENCIA
         Hosting::query()
+            ->where('recordatorios_activos', true)
             ->where('renovacion_programada', false)
             ->whereDate('fecha_renovacion', '>=', $today)
             ->whereDate('fecha_renovacion', '<=', $today->copy()->addDays(90))

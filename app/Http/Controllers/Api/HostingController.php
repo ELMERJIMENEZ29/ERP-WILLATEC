@@ -108,6 +108,15 @@ class HostingController extends Controller
     }
 
     // Consulta el detalle de servicios de hosting.
+    public function recordatorios(Request $request, Hosting $hosting)
+    {
+        $datos = $request->validate(['recordatorios_activos' => 'required|boolean']);
+        $hosting->recordatorios_activos = (bool) $datos['recordatorios_activos'];
+        $hosting->saveOrFail();
+
+        return response()->json(['recordatorios_activos' => $hosting->recordatorios_activos]);
+    }
+
     public function show(Hosting $hosting)
     {
         return response()->json(

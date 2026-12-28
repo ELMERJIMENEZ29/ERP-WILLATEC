@@ -635,6 +635,7 @@ Route::prefix('licencias')->middleware(['auth:sanctum', 'token.idle'])->group(fu
     Route::post('/{licencia}/cotizaciones', [LicenciaController::class, 'enlazarCotizacion'])->middleware('permission:servicios.cotizaciones');
     Route::delete('/{licencia}/cotizaciones/{cotizacion}', [LicenciaController::class, 'desenlazarCotizacion'])->middleware('permission:servicios.cotizaciones');
     Route::get('/{licencia}', [LicenciaController::class, 'show'])->middleware('permission:servicios.consultar');
+    Route::patch('/{licencia}/recordatorios', [LicenciaController::class, 'recordatorios'])->middleware('permission:servicios.editar');
     Route::put('/{licencia}', [LicenciaController::class, 'update'])->middleware('permission:servicios.editar');
     Route::delete('/{licencia}', [LicenciaController::class, 'destroy'])->middleware('permission:servicios.eliminar');
 });
@@ -650,6 +651,7 @@ Route::prefix('hostings')->middleware(['auth:sanctum', 'token.idle'])->group(fun
     Route::post('/{hosting}/cotizaciones', [HostingController::class, 'enlazarCotizacion'])->middleware('permission:servicios.cotizaciones');
     Route::delete('/{hosting}/cotizaciones/{cotizacion}', [HostingController::class, 'desenlazarCotizacion'])->middleware('permission:servicios.cotizaciones');
     Route::get('/{hosting}', [HostingController::class, 'show'])->middleware('permission:servicios.consultar');
+    Route::patch('/{hosting}/recordatorios', [HostingController::class, 'recordatorios'])->middleware('permission:servicios.editar');
     Route::put('/{hosting}', [HostingController::class, 'update'])->middleware('permission:servicios.editar');
     Route::delete('/{hosting}', [HostingController::class, 'destroy'])->middleware('permission:servicios.eliminar');
 });
