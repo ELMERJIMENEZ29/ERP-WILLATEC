@@ -336,3 +336,34 @@ test('constancia de cobro se reemplaza y descarga solo con permiso', function ()
     $this->getJson($url)->assertForbidden();
     $this->postJson($url, [])->assertForbidden();
 });
+
+
+test('amplia vencimientos y registra constancia privada junto al cobro sin duplicarlo', function () {
+    \Illuminate\Support\Facades\Storage::fake('local');
+    \Illuminate\Support\Facades\Notification::fake();
+    $base = crearBaseCuentaPorCobrarFase8();
+    Sanctum::actingAs($base['contabilidad']);
+    $comprobante = $base['comprobanteVenta'];
+    $id = $this->postJson("/api/contabilidad/comprobantes/{$comprobante->id}/cuenta-por-cobrar")->assertCreated()->json('id');
+    $ruta = "/api/contabilidad/cuentas-por-cobrar/{$id}";
+    $fecha = now()->addYears(3)->toDateString();
+    $datos = ['fecha_nueva' => $fecha, 'motivo' => 'Solicitud del cliente'];
+    $this->postJson("$ruta/ampliar-vencimiento", $datos)->assertOk()->assertJsonPath('fecha_vencimiento', $fecha);
+    $this->postJson("$ruta/ampliar-vencimiento", $datos)->assertUnprocessable();
+    $this->postJson("$ruta/cuotas", ['cuotas' => [['importe' => 236, 'vencimiento' => $fecha]]])->assertCreated();
+    $datos['fecha_nueva'] = now()->addYears(4)->toDateString();
+    $this->postJson("$ruta/ampliar-vencimiento", $datos)->assertUnprocessable();
+    $this->postJson("$ruta/ampliar-vencimiento", $datos + ['cuota' => 1])->assertOk();
+    $this->getJson("$ruta/cuotas")->assertJsonPath('0.vencimiento', $datos['fecha_nueva']);
+    $payload = ['monto' => 15, 'idempotency_key' => 'prueba-constancia', 'asignaciones_cuotas' => [['cuota' => 1, 'monto' => 15]]];
+    $this->post("$ruta/cobros", $payload + ['constancia' => \Illuminate\Http\UploadedFile::fake()->create('mal.txt', 2, 'text/plain')], ['Accept' => 'application/json'])->assertUnprocessable();
+    foreach ([1, 2] as $intento) {
+        $this->post("$ruta/cobros", $payload + ['constancia' => \Illuminate\Http\UploadedFile::fake()->create('pago.pdf', 8, 'application/pdf')], ['Accept' => 'application/json'])->assertCreated();
+    }
+    $registro = \App\Models\Cobro::where('cuenta_por_cobrar_id', $id)->sole();
+    \Illuminate\Support\Facades\Storage::disk('local')->assertExists($registro->constancia_path);
+    expect(\Illuminate\Support\Facades\Storage::disk('local')->allFiles('constancias-financieras'))->toHaveCount(1);
+    $this->getJson("/api/contabilidad/cobros/{$registro->id}/constancia")->assertOk();
+    Sanctum::actingAs($base['ventas']);
+    $this->postJson("$ruta/ampliar-vencimiento", $datos)->assertForbidden();
+});

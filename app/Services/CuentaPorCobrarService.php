@@ -74,73 +74,89 @@ class CuentaPorCobrarService
         array $data,
         ?int $userId = null
     ): CuentaPorCobrar {
-        return DB::transaction(function () use ($cuenta, $data, $userId) {
-            $cuenta = CuentaPorCobrar::query()
-                ->lockForUpdate()
-                ->findOrFail($cuenta->id);
+        $ruta = null;
+        try {
+            return DB::transaction(function () use ($cuenta, $data, $userId, &$ruta) {
+                $cuenta = CuentaPorCobrar::query()
+                    ->lockForUpdate()
+                    ->findOrFail($cuenta->id);
 
-            if ($cuenta->estado === CuentaPorCobrar::ESTADO_ANULADA) {
-                throw ValidationException::withMessages([
-                    'cuenta_por_cobrar_id' => 'No se puede cobrar una cuenta anulada.',
-                ]);
-            }
-
-            if (! empty($data['idempotency_key'])) {
-                $cobroExistente = Cobro::query()
-                    ->where('idempotency_key', $data['idempotency_key'])
-                    ->first();
-
-                if ($cobroExistente) {
-                    if (
-                        (int) $cobroExistente->cuenta_por_cobrar_id !== (int) $cuenta->id ||
-                        abs((float) $cobroExistente->monto - round((float) $data['monto'], 2)) > 0.00001 ||
-                        CuotasFinancieras::normalizar($cobroExistente->asignaciones_cuotas ?? []) !== CuotasFinancieras::normalizar($data['asignaciones_cuotas'] ?? [])
-                    ) {
-                        throw ValidationException::withMessages([
-                            'idempotency_key' => 'La clave de idempotencia ya fue usada para otra operación.',
-                        ]);
-                    }
-
-                    return $cuenta->fresh($this->relaciones());
+                if ($cuenta->estado === CuentaPorCobrar::ESTADO_ANULADA) {
+                    throw ValidationException::withMessages([
+                        'cuenta_por_cobrar_id' => 'No se puede cobrar una cuenta anulada.',
+                    ]);
                 }
-            }
 
-            $saldoActual = $this->saldoActual($cuenta);
-            $monto = round((float) $data['monto'], 2);
-            $monedaCobro = (int) ($data['moneda_id'] ?? $cuenta->moneda_id);
-            $esOtraMoneda = $monedaCobro !== (int) $cuenta->moneda_id;
-            if ($esOtraMoneda && empty($data['tipo_cambio'])) {
-                throw ValidationException::withMessages(['tipo_cambio' => 'Indica el tipo de cambio para un cobro en moneda diferente.']);
-            }
-            $montoCuenta = round($monto * ($esOtraMoneda ? (float) $data['tipo_cambio'] : 1), 2);
+                if (! empty($data['idempotency_key'])) {
+                    $cobroExistente = Cobro::query()
+                        ->where('idempotency_key', $data['idempotency_key'])
+                        ->first();
 
-            if ($montoCuenta > $saldoActual + 0.00001) {
-                throw ValidationException::withMessages([
-                    'monto' => 'El cobro supera el saldo pendiente de la cuenta por cobrar.',
+                    if ($cobroExistente) {
+                        if (
+                            (int) $cobroExistente->cuenta_por_cobrar_id !== (int) $cuenta->id ||
+                            abs((float) $cobroExistente->monto - round((float) $data['monto'], 2)) > 0.00001 ||
+                            CuotasFinancieras::normalizar($cobroExistente->asignaciones_cuotas ?? []) !== CuotasFinancieras::normalizar($data['asignaciones_cuotas'] ?? [])
+                        ) {
+                            throw ValidationException::withMessages([
+                                'idempotency_key' => 'La clave de idempotencia ya fue usada para otra operación.',
+                            ]);
+                        }
+
+                        return $cuenta->fresh($this->relaciones());
+                    }
+                }
+
+                $saldoActual = $this->saldoActual($cuenta);
+                $monto = round((float) $data['monto'], 2);
+                $monedaCobro = (int) ($data['moneda_id'] ?? $cuenta->moneda_id);
+                $esOtraMoneda = $monedaCobro !== (int) $cuenta->moneda_id;
+                if ($esOtraMoneda && empty($data['tipo_cambio'])) {
+                    throw ValidationException::withMessages(['tipo_cambio' => 'Indica el tipo de cambio para un cobro en moneda diferente.']);
+                }
+                $montoCuenta = round($monto * ($esOtraMoneda ? (float) $data['tipo_cambio'] : 1), 2);
+
+                if ($montoCuenta > $saldoActual + 0.00001) {
+                    throw ValidationException::withMessages([
+                        'monto' => 'El cobro supera el saldo pendiente de la cuenta por cobrar.',
+                    ]);
+                }
+
+                $asignaciones = CuotasFinancieras::validar($cuenta, $data['asignaciones_cuotas'] ?? [], $montoCuenta);
+                $cobro = Cobro::create([
+                    'asignaciones_cuotas' => $asignaciones ?: null,
+                    'cuenta_por_cobrar_id' => $cuenta->id,
+                    'fecha_cobro' => $data['fecha_cobro'] ?? now()->toDateString(),
+                    'monto' => $monto,
+                    'moneda_id' => $data['moneda_id'] ?? $cuenta->moneda_id,
+                    'tipo_cambio' => $esOtraMoneda ? $data['tipo_cambio'] : 1,
+                    'monto_moneda_cuenta' => $montoCuenta,
+                    'metodo_cobro' => $data['metodo_cobro'] ?? null,
+                    'referencia' => $data['referencia'] ?? null,
+                    'estado' => Cobro::ESTADO_REGISTRADO,
+                    'idempotency_key' => $data['idempotency_key'] ?? null,
+                    'observacion' => $data['observacion'] ?? null,
+                    'creado_por' => $userId,
                 ]);
+
+                if (isset($data['constancia'])) {
+                    $ruta = $data['constancia']->store('constancias-financieras', 'local');
+                    abort_unless($ruta, 500, 'No se pudo guardar la constancia.');
+                    $cobro->forceFill(['constancia_path' => $ruta])->save();
+                    activity()->performedOn($cobro)->withProperties(['reemplazo' => false])
+                        ->log('constancia_financiera_guardada');
+                }
+
+                $this->recalcular($cuenta);
+
+                return $cuenta->fresh($this->relaciones());
+            });
+        } catch (\Throwable $error) {
+            if ($ruta) {
+                \Illuminate\Support\Facades\Storage::disk('local')->delete($ruta);
             }
-
-            $asignaciones = CuotasFinancieras::validar($cuenta, $data['asignaciones_cuotas'] ?? [], $montoCuenta);
-            Cobro::create([
-                'asignaciones_cuotas' => $asignaciones ?: null,
-                'cuenta_por_cobrar_id' => $cuenta->id,
-                'fecha_cobro' => $data['fecha_cobro'] ?? now()->toDateString(),
-                'monto' => $monto,
-                'moneda_id' => $data['moneda_id'] ?? $cuenta->moneda_id,
-                'tipo_cambio' => $esOtraMoneda ? $data['tipo_cambio'] : 1,
-                'monto_moneda_cuenta' => $montoCuenta,
-                'metodo_cobro' => $data['metodo_cobro'] ?? null,
-                'referencia' => $data['referencia'] ?? null,
-                'estado' => Cobro::ESTADO_REGISTRADO,
-                'idempotency_key' => $data['idempotency_key'] ?? null,
-                'observacion' => $data['observacion'] ?? null,
-                'creado_por' => $userId,
-            ]);
-
-            $this->recalcular($cuenta);
-
-            return $cuenta->fresh($this->relaciones());
-        });
+            throw $error;
+        }
     }
 
     public function anularCobro(Cobro $cobro): CuentaPorCobrar

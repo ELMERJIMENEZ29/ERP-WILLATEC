@@ -375,6 +375,15 @@ test('prepara desde el producto externo ya ingresado sin modificar la cotizació
     $orden = OcRecibida::query()->firstOrFail();
     $linea = $orden->items()->firstOrFail();
     $externo->update(['producto_id' => $producto->id]);
+    $servicio = app(\App\Services\RequerimientoCompraService::class);
+    // Aislar el saldo físico de las solicitudes creadas automáticamente al registrar la OC.
+    \App\Models\RequerimientoCompra::where('oc_recibida_id', $orden->id)->update(['estado' => \App\Models\RequerimientoCompra::ESTADO_CANCELADO]);
+    expect($servicio->calcularFaltantesOc($orden->fresh()))->toBeEmpty();
+    $producto->update(['stock_disponible' => 1, 'stock_reservado' => 2]);
+    $faltantes = $servicio->calcularFaltantesOc($orden->fresh());
+    expect($faltantes)->toHaveCount(1)
+        ->and($faltantes->first()['cantidad_faltante'])->toBe(2.0);
+    $producto->update(['stock_disponible' => 3, 'stock_reservado' => 0]);
     $this->getJson("/api/oc-recibidas/{$orden->id}")->assertOk()
         ->assertJsonPath('items.0.producto_inventario_id', $producto->id)
         ->assertJsonPath('items.0.stock_cubierto', true)
@@ -392,6 +401,7 @@ test('prepara desde el producto externo ya ingresado sin modificar la cotizació
         $datos['producto_serie_ids'] = $base['series']->pluck('id')->all();
     }
     $this->postJson($url, ['items' => [$datos]])->assertCreated();
+    expect($servicio->calcularFaltantesOc($orden->fresh()))->toBeEmpty();
     expect($linea->fresh()->comprado)->toBeTrue()
         ->and($linea->fresh()->entregado)->toBeFalse()
         ->and((float) $producto->fresh()->stock_reservado)->toBe(3.0)

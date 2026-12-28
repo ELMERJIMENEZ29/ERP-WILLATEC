@@ -412,3 +412,33 @@ test('conserva provisiones con abono o cheque al facturar', function (string $ti
     $this->assertDatabaseCount('cuentas_por_pagar', 1);
     $this->assertDatabaseCount('inventario_movimientos', 0);
 })->with(['abono', 'cheque']);
+
+
+test('guarda una constancia privada por pago de empresa o tercero', function (string $metodo) {
+    \Illuminate\Support\Facades\Storage::fake('local');
+    \Illuminate\Support\Facades\Notification::fake();
+    $base = crearBaseCuentaPorPagarFase7();
+    Sanctum::actingAs($base['contabilidad']);
+    $id = $this->postJson("/api/contabilidad/comprobantes/{$base['comprobanteCompra']->id}/cuenta-por-pagar")->assertCreated()->json('id');
+    $ruta = "/api/contabilidad/cuentas-por-pagar/{$id}/pagos";
+    $datos = ['monto' => '10.00', 'metodo_pago' => $metodo, 'idempotency_key' => 'pago-archivo-'.$metodo];
+    if ($metodo !== 'transferencia') {
+        $datos += ['pagado_por' => 'Persona de prueba', 'monto_desembolsado' => '11.00', 'numero_cuotas' => 1];
+    }
+    $headers = ['Accept' => 'application/json'];
+    $this->post($ruta, $datos + ['constancia' => \Illuminate\Http\UploadedFile::fake()->create('error.txt', 2, 'text/plain')], $headers)->assertUnprocessable();
+    $this->assertDatabaseMissing('pagos', ['cuenta_por_pagar_id' => $id]);
+    foreach ([1, 2] as $intento) {
+        $archivo = $metodo === 'transferencia' ? 'recibo.pdf' : 'captura.png';
+        $this->post($ruta, $datos + ['constancia' => \Illuminate\Http\UploadedFile::fake()->create($archivo, 10)], $headers)->assertCreated();
+    }
+    $pago = \App\Models\Pago::where('cuenta_por_pagar_id', $id)->sole();
+    $disco = \Illuminate\Support\Facades\Storage::disk('local');
+    $disco->assertExists($pago->constancia_path);
+    expect($disco->allFiles('constancias-financieras'))->toHaveCount(1);
+    $this->getJson("/api/contabilidad/pagos/{$pago->id}/constancia")->assertOk();
+    $ventas = User::factory()->create();
+    $ventas->assignRole('ventas');
+    Sanctum::actingAs($ventas);
+    $this->getJson("/api/contabilidad/pagos/{$pago->id}/constancia")->assertForbidden();
+})->with(['transferencia', 'efectivo_dev', 'tarjeta_dev']);

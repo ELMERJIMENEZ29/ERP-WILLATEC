@@ -365,3 +365,54 @@ function crearBaseRequerimientoCompra(): array
 
     return compact('ventas', 'logistica', 'producto', 'productoExterno', 'cotizacion', 'itemInterno', 'itemExterno');
 }
+
+test('vincula catalogo y faltantes parciales de OC sin duplicar y avisa a compras', function () {
+    $base = crearBaseRequerimientoCompra();
+    $base['logistica']->givePermissionTo(\Spatie\Permission\Models\Permission::findOrCreate('ordenes_compra.requerimientos', 'web'));
+    Sanctum::actingAs($base['logistica']);
+    \Illuminate\Support\Facades\Notification::fake();
+    $payload = ['origen_tipo' => 'manual', 'items' => [[
+        'descripcion' => 'manual', 'producto_id' => $base['producto']->id, 'cantidad_requerida' => 1,
+    ]]];
+    $this->postJson('/api/requerimientos-compra', $payload)->assertCreated()
+        ->assertJsonPath('requerimiento.items.0.producto_id', $base['producto']->id);
+    \Illuminate\Support\Facades\Notification::assertSentTo($base['logistica'], \App\Notifications\WorkflowEventNotification::class);
+    $payload['origen_tipo'] = 'oc_cliente';
+    $this->postJson('/api/requerimientos-compra', $payload)->assertUnprocessable();
+    $oc = OcRecibida::create([
+        'numero' => 'OCR-SELECT-01',
+        'fecha_recepcion' => '2026-08-12',
+        'estado' => OcRecibida::ESTADO_POR_ENTREGA,
+        'cliente_nombre' => 'Cliente historico',
+        'cliente_ruc' => '12345678901',
+        'cliente_contacto' => '-',
+        'cliente_correo' => 'cliente@example.com',
+        'cotizacion_id' => $base['cotizacion']->id,
+        'cliente_id' => $base['cotizacion']->cliente_id,
+        'user_id' => $base['ventas']->id,
+    ]);
+
+    OcRecibidaItem::create([
+        'oc_recibida_id' => $oc->id,
+        'cotizacion_item_id' => $base['itemExterno']->id,
+        'descripcion' => $base['itemExterno']->descripcion,
+        'codigo' => $base['itemExterno']->codigo,
+        'unidad_medida' => 'UND',
+        'cantidad_cotizada' => 2,
+        'cantidad_recibida' => 2,
+        'seleccionado' => true,
+        'comprado' => false,
+        'entregado' => false,
+    ]);
+
+    $linea = $oc->items()->firstOrFail();
+    $payload['oc_recibida_id'] = $oc->id;
+    $payload['items'][0]['oc_recibida_item_id'] = $linea->id;
+    $this->postJson('/api/requerimientos-compra', $payload)->assertCreated()
+        ->assertJsonPath('requerimiento.oc_recibida_id', $oc->id)
+        ->assertJsonPath('requerimiento.items.0.cotizacion_item_id', $linea->cotizacion_item_id)
+        ->assertJsonPath('requerimiento.items.0.producto_id', $linea->productoInventarioId());
+    $this->getJson("/api/oc-recibidas/{$oc->id}/requerimientos/faltantes")->assertOk()->assertJsonPath('faltantes.0.cantidad_faltante', 1);
+    $payload['items'][0]['cantidad_requerida'] = 2;
+    $this->postJson('/api/requerimientos-compra', $payload)->assertUnprocessable();
+});

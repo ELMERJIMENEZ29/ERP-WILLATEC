@@ -107,6 +107,7 @@ if (! function_exists('permissionCatalog')) {
             ['key' => 'ordenes_compra.pdf', 'module' => 'Ordenes de compra', 'parent' => 'ordenes_compra', 'label' => 'Ver PDF de OC', 'description' => 'Generar y consultar PDF de OC.'],
             ['key' => 'compras.recepciones', 'module' => 'Compras', 'parent' => 'compras', 'label' => 'Gestionar recepciones', 'description' => 'Crear, confirmar y cancelar recepciones de compra.'],
             ['key' => 'compras.sobrecompra', 'module' => 'Compras', 'parent' => 'compras', 'label' => 'Autorizar sobrecompras', 'description' => 'Permitir compras por encima del saldo requerido y enviar el excedente a stock.'],
+            ['key' => 'contabilidad', 'module' => 'Contabilidad', 'label' => 'Acceso contable general', 'description' => 'Comprobantes, cuentas por pagar y cobrar, pagos y estimacion SUNAT.'],
             ['key' => 'contabilidad.cheques', 'module' => 'Contabilidad', 'parent' => 'contabilidad', 'label' => 'Gestionar cheques', 'description' => 'Registrar, entregar, cobrar y adjuntar evidencia de cheques.'],
             ['key' => 'contabilidad.bancos', 'module' => 'Contabilidad', 'parent' => 'contabilidad', 'label' => 'Gestionar bancos', 'description' => 'Agregar y administrar bancos para cheques.'],
             ['key' => 'contabilidad.comprobantes', 'module' => 'Contabilidad', 'parent' => 'contabilidad', 'label' => 'Gestionar comprobantes', 'description' => 'Registrar, consultar y anular comprobantes.'],
@@ -755,6 +756,9 @@ Route::prefix('contabilidad/cuentas-por-cobrar')->middleware(['auth:sanctum', 't
         ->middleware('permission:contabilidad.cxc|contabilidad');
 
     Route::get('/{cuentaPorCobrar}', [CuentaPorCobrarController::class, 'show'])
+        ->middleware('permission:contabilidad.cxc|contabilidad');
+
+    Route::post('/{cuentaPorCobrar}/ampliar-vencimiento', [CuentaPorCobrarController::class, 'ampliarVencimiento'])
         ->middleware('permission:contabilidad.cxc|contabilidad');
 
     Route::post('/{cuentaPorCobrar}/cobros', [CuentaPorCobrarController::class, 'registrarCobro'])

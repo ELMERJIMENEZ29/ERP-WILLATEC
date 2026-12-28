@@ -165,114 +165,130 @@ class CuentaPorPagarService
         array $data,
         ?int $userId = null
     ): CuentaPorPagar {
-        return DB::transaction(function () use ($cuenta, $data, $userId) {
-            $cuenta = CuentaPorPagar::query()
-                ->lockForUpdate()
-                ->findOrFail($cuenta->id);
+        $ruta = null;
+        try {
+            return DB::transaction(function () use ($cuenta, $data, $userId, &$ruta) {
+                $cuenta = CuentaPorPagar::query()
+                    ->lockForUpdate()
+                    ->findOrFail($cuenta->id);
 
-            if ($cuenta->estado === CuentaPorPagar::ESTADO_ANULADA) {
-                throw ValidationException::withMessages([
-                    'cuenta_por_pagar_id' => 'No se puede pagar una cuenta anulada.',
-                ]);
-            }
-
-            if (! empty($data['idempotency_key'])) {
-                $pagoExistente = Pago::query()
-                    ->where('idempotency_key', $data['idempotency_key'])
-                    ->first();
-
-                if ($pagoExistente) {
-                    if (
-                        (int) $pagoExistente->cuenta_por_pagar_id !== (int) $cuenta->id ||
-                        abs((float) $pagoExistente->monto - round((float) $data['monto'], 2)) > 0.00001 ||
-                        CuotasFinancieras::normalizar($pagoExistente->asignaciones_cuotas ?? []) !== CuotasFinancieras::normalizar($data['asignaciones_cuotas'] ?? [])
-                    ) {
-                        throw ValidationException::withMessages([
-                            'idempotency_key' => 'La clave de idempotencia ya fue usada para otra operación.',
-                        ]);
-                    }
-
-                    return $cuenta->fresh($this->relaciones());
+                if ($cuenta->estado === CuentaPorPagar::ESTADO_ANULADA) {
+                    throw ValidationException::withMessages([
+                        'cuenta_por_pagar_id' => 'No se puede pagar una cuenta anulada.',
+                    ]);
                 }
-            }
 
-            if ($cuenta->cheques()->whereIn('cheques.estado', ['registrado', 'entregado'])->exists()) {
-                throw ValidationException::withMessages([
-                    'cuenta_por_pagar_id' => 'La cuenta tiene un cheque pendiente. Registra el cobro desde Contabilidad > Cheques.',
-                ]);
-            }
+                if (! empty($data['idempotency_key'])) {
+                    $pagoExistente = Pago::query()
+                        ->where('idempotency_key', $data['idempotency_key'])
+                        ->first();
 
-            $saldoActual = $this->saldoActual($cuenta);
-            $monto = round((float) $data['monto'], 2);
-            $monedaPago = (int) ($data['moneda_id'] ?? $cuenta->moneda_id);
-            $esOtraMoneda = $monedaPago !== (int) $cuenta->moneda_id;
-            if ($esOtraMoneda && empty($data['tipo_cambio'])) {
-                throw ValidationException::withMessages(['tipo_cambio' => 'Indica el tipo de cambio para un pago en moneda diferente.']);
-            }
-            $montoCuenta = round($monto * ($esOtraMoneda ? (float) $data['tipo_cambio'] : 1), 2);
-            $esDevolucion = in_array($data['metodo_pago'] ?? null, ['efectivo_dev', 'tarjeta_dev'], true);
-            if ($esDevolucion && $cuenta->tipo_cuenta === 'devolucion') {
-                throw ValidationException::withMessages(['metodo_pago' => 'Una devolución no puede pagarse generando otra devolución.']);
-            }
-            $montoDesembolsado = $esDevolucion ? round((float) ($data['monto_desembolsado'] ?? $monto), 2) : null;
-            if ($esDevolucion && $montoDesembolsado < $monto) {
-                throw ValidationException::withMessages(['monto_desembolsado' => 'El monto desembolsado no puede ser menor al pago aplicado.']);
-            }
+                    if ($pagoExistente) {
+                        if (
+                            (int) $pagoExistente->cuenta_por_pagar_id !== (int) $cuenta->id ||
+                            abs((float) $pagoExistente->monto - round((float) $data['monto'], 2)) > 0.00001 ||
+                            CuotasFinancieras::normalizar($pagoExistente->asignaciones_cuotas ?? []) !== CuotasFinancieras::normalizar($data['asignaciones_cuotas'] ?? [])
+                        ) {
+                            throw ValidationException::withMessages([
+                                'idempotency_key' => 'La clave de idempotencia ya fue usada para otra operación.',
+                            ]);
+                        }
 
-            if ($montoCuenta > $saldoActual + 0.00001) {
-                throw ValidationException::withMessages([
-                    'monto' => 'El pago supera el saldo pendiente de la cuenta por pagar.',
-                ]);
-            }
+                        return $cuenta->fresh($this->relaciones());
+                    }
+                }
 
-            $asignaciones = CuotasFinancieras::validar($cuenta, $data['asignaciones_cuotas'] ?? [], $montoCuenta);
-            $pago = Pago::create([
-                'asignaciones_cuotas' => $asignaciones ?: null,
-                'cuenta_por_pagar_id' => $cuenta->id,
-                'fecha_pago' => $data['fecha_pago'] ?? now()->toDateString(),
-                'monto' => $monto,
-                'moneda_id' => $data['moneda_id'] ?? $cuenta->moneda_id,
-                'tipo_cambio' => $esOtraMoneda ? $data['tipo_cambio'] : 1,
-                'monto_moneda_cuenta' => $montoCuenta,
-                'monto_desembolsado' => $montoDesembolsado,
-                'numero_cuotas' => $data['numero_cuotas'] ?? null,
-                'pagado_por' => $data['pagado_por'] ?? null,
-                'metodo_pago' => $data['metodo_pago'] ?? null,
-                'referencia' => $data['referencia'] ?? null,
-                'estado' => Pago::ESTADO_REGISTRADO,
-                'idempotency_key' => $data['idempotency_key'] ?? null,
-                'observacion' => $data['observacion'] ?? null,
-                'creado_por' => $userId,
-            ]);
+                if ($cuenta->cheques()->whereIn('cheques.estado', ['registrado', 'entregado'])->exists()) {
+                    throw ValidationException::withMessages([
+                        'cuenta_por_pagar_id' => 'La cuenta tiene un cheque pendiente. Registra el cobro desde Contabilidad > Cheques.',
+                    ]);
+                }
 
-            if ($esDevolucion) {
-                CuentaPorPagar::create([
-                    'tipo_cuenta' => 'devolucion',
-                    'cuenta_origen_id' => $cuenta->id,
-                    'pago_origen_id' => $pago->id,
-                    'compra_id' => $cuenta->compra_id,
-                    'moneda_id' => $monedaPago,
-                    'beneficiario' => $data['pagado_por'],
-                    'fecha_emision' => $data['fecha_pago'] ?? now()->toDateString(),
-                    'fecha_vencimiento' => $data['fecha_pago'] ?? now()->toDateString(),
-                    'fecha_estimada_pago' => $data['fecha_pago'] ?? now()->toDateString(),
-                    'condicion_pago' => $data['metodo_pago'],
-                    'total' => $montoDesembolsado,
-                    'monto_pagado' => 0,
-                    'saldo' => $montoDesembolsado,
-                    'comision_origen' => round($montoDesembolsado - $monto, 2),
+                $saldoActual = $this->saldoActual($cuenta);
+                $monto = round((float) $data['monto'], 2);
+                $monedaPago = (int) ($data['moneda_id'] ?? $cuenta->moneda_id);
+                $esOtraMoneda = $monedaPago !== (int) $cuenta->moneda_id;
+                if ($esOtraMoneda && empty($data['tipo_cambio'])) {
+                    throw ValidationException::withMessages(['tipo_cambio' => 'Indica el tipo de cambio para un pago en moneda diferente.']);
+                }
+                $montoCuenta = round($monto * ($esOtraMoneda ? (float) $data['tipo_cambio'] : 1), 2);
+                $esDevolucion = in_array($data['metodo_pago'] ?? null, ['efectivo_dev', 'tarjeta_dev'], true);
+                if ($esDevolucion && $cuenta->tipo_cuenta === 'devolucion') {
+                    throw ValidationException::withMessages(['metodo_pago' => 'Una devolución no puede pagarse generando otra devolución.']);
+                }
+                $montoDesembolsado = $esDevolucion ? round((float) ($data['monto_desembolsado'] ?? $monto), 2) : null;
+                if ($esDevolucion && $montoDesembolsado < $monto) {
+                    throw ValidationException::withMessages(['monto_desembolsado' => 'El monto desembolsado no puede ser menor al pago aplicado.']);
+                }
+
+                if ($montoCuenta > $saldoActual + 0.00001) {
+                    throw ValidationException::withMessages([
+                        'monto' => 'El pago supera el saldo pendiente de la cuenta por pagar.',
+                    ]);
+                }
+
+                $asignaciones = CuotasFinancieras::validar($cuenta, $data['asignaciones_cuotas'] ?? [], $montoCuenta);
+                $pago = Pago::create([
+                    'asignaciones_cuotas' => $asignaciones ?: null,
+                    'cuenta_por_pagar_id' => $cuenta->id,
+                    'fecha_pago' => $data['fecha_pago'] ?? now()->toDateString(),
+                    'monto' => $monto,
+                    'moneda_id' => $data['moneda_id'] ?? $cuenta->moneda_id,
+                    'tipo_cambio' => $esOtraMoneda ? $data['tipo_cambio'] : 1,
+                    'monto_moneda_cuenta' => $montoCuenta,
+                    'monto_desembolsado' => $montoDesembolsado,
                     'numero_cuotas' => $data['numero_cuotas'] ?? null,
-                    'estado' => CuentaPorPagar::ESTADO_PENDIENTE,
-                    'estado_operativo' => 'registrado',
-                    'observacion' => "Devolución a {$data['pagado_por']} por pago de la cuenta #{$cuenta->id}.",
+                    'pagado_por' => $data['pagado_por'] ?? null,
+                    'metodo_pago' => $data['metodo_pago'] ?? null,
+                    'referencia' => $data['referencia'] ?? null,
+                    'estado' => Pago::ESTADO_REGISTRADO,
+                    'idempotency_key' => $data['idempotency_key'] ?? null,
+                    'observacion' => $data['observacion'] ?? null,
                     'creado_por' => $userId,
                 ]);
+
+                if (isset($data['constancia'])) {
+                    $ruta = $data['constancia']->store('constancias-financieras', 'local');
+                    abort_unless($ruta, 500, 'No se pudo guardar la constancia.');
+                    $pago->forceFill(['constancia_path' => $ruta])->save();
+                    activity()->performedOn($pago)->withProperties(['reemplazo' => false])
+                        ->log('constancia_financiera_guardada');
+                }
+
+                if ($esDevolucion) {
+                    CuentaPorPagar::create([
+                        'tipo_cuenta' => 'devolucion',
+                        'cuenta_origen_id' => $cuenta->id,
+                        'pago_origen_id' => $pago->id,
+                        'compra_id' => $cuenta->compra_id,
+                        'moneda_id' => $monedaPago,
+                        'beneficiario' => $data['pagado_por'],
+                        'fecha_emision' => $data['fecha_pago'] ?? now()->toDateString(),
+                        'fecha_vencimiento' => $data['fecha_pago'] ?? now()->toDateString(),
+                        'fecha_estimada_pago' => $data['fecha_pago'] ?? now()->toDateString(),
+                        'condicion_pago' => $data['metodo_pago'],
+                        'total' => $montoDesembolsado,
+                        'monto_pagado' => 0,
+                        'saldo' => $montoDesembolsado,
+                        'comision_origen' => round($montoDesembolsado - $monto, 2),
+                        'numero_cuotas' => $data['numero_cuotas'] ?? null,
+                        'estado' => CuentaPorPagar::ESTADO_PENDIENTE,
+                        'estado_operativo' => 'registrado',
+                        'observacion' => "Devolución a {$data['pagado_por']} por pago de la cuenta #{$cuenta->id}.",
+                        'creado_por' => $userId,
+                    ]);
+                }
+
+                $this->recalcular($cuenta);
+
+                return $cuenta->fresh($this->relaciones());
+            });
+        } catch (\Throwable $error) {
+            if ($ruta) {
+                \Illuminate\Support\Facades\Storage::disk('local')->delete($ruta);
             }
-
-            $this->recalcular($cuenta);
-
-            return $cuenta->fresh($this->relaciones());
-        });
+            throw $error;
+        }
     }
 
     public function anularPago(Pago $pago): CuentaPorPagar

@@ -118,6 +118,46 @@ class CuentaPorCobrarController extends Controller
         );
     }
 
+    public function ampliarVencimiento(Request $request, CuentaPorCobrar $cuentaPorCobrar): JsonResponse
+    {
+        $datos = $request->validate([
+            'fecha_nueva' => ['required', 'date_format:Y-m-d', 'after_or_equal:today'],
+            'motivo' => ['required', 'string', 'max:500'],
+            'cuota' => ['nullable', 'integer', 'min:1'],
+        ]);
+
+        return \Illuminate\Support\Facades\DB::transaction(function () use ($request, $cuentaPorCobrar, $datos) {
+            $cuenta = CuentaPorCobrar::query()->lockForUpdate()->findOrFail($cuentaPorCobrar->id);
+            abort_if($cuenta->estado === CuentaPorCobrar::ESTADO_ANULADA || $cuenta->saldo <= 0, 422, 'La cuenta ya no tiene saldo activo.');
+            $anterior = $cuenta->fecha_vencimiento?->toDateString();
+            $nueva = $datos['fecha_nueva'];
+            $cronograma = $cuenta->cuotas_explicitas ?? [];
+            if ($cronograma) {
+                $pendientes = collect(\App\Services\CuotasFinancieras::detalle($cuenta))->where('saldo', '>', 0);
+                $cuota = $pendientes->firstWhere('numero', $datos['cuota'] ?? null);
+                abort_unless($cuota, 422, 'Selecciona una cuota pendiente.');
+                $anterior = $cuota['vencimiento'];
+                foreach ($cronograma as $indice => $fila) {
+                    if ($fila['numero'] === $cuota['numero']) {
+                        $cronograma[$indice]['vencimiento'] = $nueva;
+                    }
+                }
+                $cuenta->cuotas_explicitas = $cronograma;
+                $cuenta->fecha_vencimiento = $pendientes->map(fn ($fila) => $fila['numero'] === $cuota['numero'] ? $nueva : $fila['vencimiento'])->max();
+            } else {
+                abort_if(isset($datos['cuota']), 422, 'La cuenta no tiene cuotas.');
+                $cuenta->fecha_vencimiento = $nueva;
+            }
+            abort_if($anterior && $nueva <= $anterior, 422, 'La nueva fecha debe ser posterior al vencimiento actual.');
+            $cuenta->save();
+            $this->cuentaPorCobrarService->recalcular($cuenta);
+            activity()->performedOn($cuenta)->causedBy($request->user())
+                ->withProperties([...$datos, 'fecha_anterior' => $anterior])->log('cxc_vencimiento_ampliado');
+
+            return response()->json($cuenta->fresh());
+        });
+    }
+
     public function registrarCobro(
         StoreCobroRequest $request,
         CuentaPorCobrar $cuentaPorCobrar

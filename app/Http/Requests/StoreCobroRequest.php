@@ -17,6 +17,7 @@ class StoreCobroRequest extends FormRequest
             'asignaciones_cuotas' => ['sometimes', 'array', 'max:120'],
             'asignaciones_cuotas.*.cuota' => ['required', 'integer', 'min:1', 'distinct'],
             'asignaciones_cuotas.*.monto' => ['required', 'numeric', 'gt:0', 'decimal:0,2'],
+            'constancia' => ['nullable', 'file', 'mimes:pdf,jpg,jpeg,png', 'max:10240'],
             'fecha_cobro' => ['nullable', 'date'],
             'monto' => ['required', 'numeric', 'gt:0'],
             'moneda_id' => ['nullable', 'integer', 'exists:monedas,id'],

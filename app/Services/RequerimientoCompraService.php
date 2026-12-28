@@ -2,7 +2,7 @@
 
 namespace App\Services;
 
-use App\Models\InventarioMovimiento;
+use App\Models\Compra;
 use App\Models\OcRecibida;
 use App\Models\OcRecibidaItem;
 use App\Models\RequerimientoCompra;
@@ -20,6 +20,33 @@ class RequerimientoCompraService
     public function crearManual(array $data, Request $request): RequerimientoCompra
     {
         return DB::transaction(function () use ($data, $request): RequerimientoCompra {
+            if ($data['origen_tipo'] === RequerimientoCompra::ORIGEN_OC_CLIENTE) {
+                $oc = OcRecibida::query()->lockForUpdate()->findOrFail($data['oc_recibida_id']);
+                if (in_array($oc->estado, [OcRecibida::ESTADO_CANCELADO, OcRecibida::ESTADO_ATENDIDO], true)
+                    || $oc->estado_logistico === OcRecibida::ESTADO_LOGISTICO_ENTREGADO) {
+                    throw ValidationException::withMessages(['oc_recibida_id' => 'La OC ya está entregada o cancelada.']);
+                }
+                $faltantes = $this->calcularFaltantesOc($oc)->keyBy('oc_recibida_item_id');
+                foreach ($data['items'] as $index => $linea) {
+                    $origen = $faltantes->get($linea['oc_recibida_item_id']);
+                    if (!$origen || round((float) $linea['cantidad_requerida'], 2) > round($origen['cantidad_faltante'], 2)) {
+                        throw ValidationException::withMessages(["items.$index" => 'La línea no pertenece a la OC o supera el faltante actual. Actualiza la selección.']);
+                    }
+                    $data['items'][$index] = [...$origen, 'cantidad_requerida' => $linea['cantidad_requerida']];
+                }
+            } else {
+                foreach ($data['items'] as $index => $linea) {
+                    unset($data['items'][$index]['cotizacion_item_id']);
+                    if (!empty($linea['producto_id'])) {
+                        $producto = \App\Models\Producto::where('activo', true)->find($linea['producto_id']);
+                        if (!$producto) {
+                            throw ValidationException::withMessages(["items.$index.producto_id" => 'Selecciona un producto activo.']);
+                        }
+                        $data['items'][$index]['descripcion'] = $producto->nombre;
+                        $data['items'][$index]['producto_externo_id'] = null;
+                    }
+                }
+            }
             $requerimiento = RequerimientoCompra::create([
                 'numero' => $this->generarNumero(),
                 'origen_tipo' => $data['origen_tipo'],
@@ -116,15 +143,20 @@ class RequerimientoCompraService
      */
     public function calcularFaltantesOc(OcRecibida $ocRecibida): Collection
     {
-        $ocRecibida->loadMissing(['items.cotizacionItem.producto', 'items.cotizacionItem.productoExterno']);
+        app(DisponibilidadOcService::class)->cargarCobertura($ocRecibida);
 
         return $ocRecibida->items
             ->where('seleccionado', true)
             ->map(function (OcRecibidaItem $item): ?array {
                 $solicitado = (float) $item->cantidad_recibida;
-                $cubierto = $this->cantidadCubiertaPorStock($item);
+                // La cobertura incluye lo preparado y entregado, la reserva propia y el stock libre.
+                $pendiente = max(0, round((float) $item->cantidad_pendiente_preparacion - (float) $item->cantidad_preparable, 2));
+                if ($pendiente <= 0) {
+                    return null;
+                }
+                $cubierto = round($solicitado - $pendiente, 2);
                 $activoPrevio = $this->cantidadEnRequerimientosActivos($item);
-                $faltante = max(0, $solicitado - $cubierto - $activoPrevio);
+                $faltante = max(0, round($pendiente - $activoPrevio, 2));
 
                 if ($faltante <= 0) {
                     return null;
@@ -148,37 +180,21 @@ class RequerimientoCompraService
             ->values();
     }
 
-    private function cantidadCubiertaPorStock(OcRecibidaItem $item): float
-    {
-
-        $salidaKey = "oc-recibida:{$item->oc_recibida_id}:salida:cotizacion-item:{$item->cotizacion_item_id}";
-
-        $reservadoLegacy = app(DisponibilidadOcService::class)->cantidadReservada($item->oc_recibida_id, $item->cotizacion_item_id);
-
-        $salidaLegacy = (float) InventarioMovimiento::query()
-            ->where('idempotency_key', $salidaKey)
-            ->sum('cantidad');
-
-        $salidaAtenciones = (float) InventarioMovimiento::query()
-            ->where('referencia_tipo', 'oc_atencion')
-            ->where('tipo_movimiento', InventarioMovimiento::TIPO_SALIDA)
-            ->where('producto_id', $item->productoInventarioId())
-            ->whereHas('ocAtencionItem', fn ($query) => $query->where('oc_recibida_item_id', $item->id))
-            ->sum('cantidad');
-
-        return min((float) $item->cantidad_recibida, max($reservadoLegacy, $salidaLegacy + $salidaAtenciones));
-    }
-
     private function cantidadEnRequerimientosActivos(OcRecibidaItem $item): float
     {
         return (float) RequerimientoCompraItem::query()
             ->where('oc_recibida_item_id', $item->id)
             ->whereHas('requerimiento', fn ($query) => $query->where('estado', '!=', RequerimientoCompra::ESTADO_CANCELADO))
+            ->with(['compraItems' => fn ($consulta) => $consulta->whereHas('compra', fn ($compra) => $compra
+                ->whereIn('estado', [Compra::ESTADO_CONFIRMADA, Compra::ESTADO_PARCIALMENTE_RECIBIDA, Compra::ESTADO_RECIBIDA]))])
             ->get()
-            ->sum(fn (RequerimientoCompraItem $item): float => max(
-                0,
-                (float) $item->cantidad_requerida - (float) $item->cantidad_comprada
-            ));
+            ->sum(function (RequerimientoCompraItem $linea): float {
+                // La mercadería ya recibida se evalúa en inventario. La compra en tránsito sigue cubriendo la solicitud.
+                $enTransito = $linea->compraItems->sum(fn ($compra) => max(0, (float) $compra->cantidad - (float) $compra->cantidad_recibida));
+                $porComprar = max(0, (float) $linea->cantidad_requerida - (float) $linea->cantidad_comprada);
+
+                return $porComprar + $enTransito;
+            });
     }
 
     private function requerimientoActivoDeOc(OcRecibida $ocRecibida): ?RequerimientoCompra
