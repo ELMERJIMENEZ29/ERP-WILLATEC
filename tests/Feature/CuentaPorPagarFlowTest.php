@@ -344,10 +344,57 @@ test('crea obligaciones separadas para dos facturas parciales sin duplicarlas', 
     $this->assertDatabaseCount('inventario_movimientos', 0);
 });
 
+test('cheques entrega un solo mensaje con dos destinatarios y una copia sin duplicar', function () {
+    config([
+        'mail.default' => 'array', 'contabilidad.enviar_correos' => false,
+        'contabilidad.cheques_enviar_correos' => true, 'contabilidad.cheques_dias' => '7,0',
+        'contabilidad.cheques_destinatarios' => 'administracion@example.test, contabilidad@example.test',
+        'contabilidad.cheques_cc' => 'luis@example.test, LUIS@example.test,contabilidad@example.test',
+    ]);
+    $transporte = \Illuminate\Support\Facades\Mail::mailer('array')->getSymfonyTransport();
+    expect($transporte)->toBeInstanceOf(\Illuminate\Mail\Transport\ArrayTransport::class);
+    $base = crearBaseCuentaPorPagarFase7();
+    $comprobante = $base['comprobanteCompra'];
+    $banco = \App\Models\Banco::create(['nombre' => 'Banco prueba', 'activo' => true]);
+    $cheque = \App\Models\Cheque::create([
+        'banco_id' => $banco->id, 'numero' => '101', 'proveedor_id' => $comprobante->proveedor_id,
+        'moneda_id' => $comprobante->moneda_id, 'monto' => 50,
+        'fecha_emision' => '2026-11-01', 'fecha_cheque' => '2026-11-12', 'estado' => 'registrado',
+    ]);
+    $cuenta = app(\App\Services\CuentaPorPagarService::class)->crearDesdeComprobante($comprobante);
+    $cheque->cuentasPorPagar()->attach($cuenta->id, ['compra_id' => $comprobante->compra_id, 'monto_aplicado' => 50]);
+    $opciones = ['--today' => '2026-11-05'];
+    $this->artisan('cheques:enviar-alertas', $opciones + ['--dry-run' => true])
+        ->expectsOutputToContain('Para: administracion@example.test, contabilidad@example.test')
+        ->expectsOutputToContain('CC: luis@example.test')->assertSuccessful();
+    expect($transporte->messages())->toHaveCount(0);
+    $this->assertDatabaseCount((new \App\Models\ChequeAlertaEnviada)->getTable(), 0);
+    $this->artisan('cheques:enviar-alertas', $opciones)->assertSuccessful();
+    $this->artisan('cheques:enviar-alertas', $opciones)->assertSuccessful();
+    $correo = $transporte->messages()->sole()->getOriginalMessage();
+    expect(array_map(fn ($email) => $email->getAddress(), $correo->getTo()))->toBe(['administracion@example.test', 'contabilidad@example.test']);
+    expect($correo->getCc())->toHaveCount(1);
+    expect($correo->getCc()[0]->getAddress())->toBe('luis@example.test');
+    $alerta = \App\Models\ChequeAlertaEnviada::where('cheque_id', $cheque->id)->sole();
+    $historial = $alerta->historial_correo;
+    expect(array_column($historial, 'estado'))->toBe(['enviado', 'enviado', 'enviado']);
+    $historial[1]['estado'] = 'fallido_confirmado';
+    $alerta->update(['historial_correo' => $historial]);
+    $transporte->flush();
+    $this->artisan('cheques:enviar-alertas', ['--today' => '2026-11-06'])->assertSuccessful();
+    $reintento = $transporte->messages()->sole()->getOriginalMessage();
+    expect($reintento->getTo())->toHaveCount(1);
+    expect($reintento->getTo()[0]->getAddress())->toBe('contabilidad@example.test');
+    expect($reintento->getCc())->toBeEmpty();
+    config(['contabilidad.cheques_enviar_correos' => false, 'contabilidad.enviar_correos' => true]);
+    $this->artisan('cheques:enviar-alertas', ['--today' => '2026-11-12'])->assertSuccessful();
+    expect($transporte->messages())->toHaveCount(1);
+});
+
 test('recupera un intento de cheque interrumpido sin reenvío automático', function () {
     $base = crearBaseCuentaPorPagarFase7();
-    \Illuminate\Support\Facades\Mail::shouldReceive('raw')->once();
-    config(['contabilidad.enviar_correos' => false, 'contabilidad.cheques_dias' => '0']);
+    \Illuminate\Support\Facades\Mail::shouldReceive('raw')->once()->andReturn(\Mockery::mock(\Illuminate\Mail\SentMessage::class));
+    config(['contabilidad.cheques_enviar_correos' => false, 'contabilidad.cheques_dias' => '0', 'contabilidad.cheques_cc' => '']);
     $comprobante = $base['comprobanteCompra'];
     $banco = \App\Models\Banco::create(['nombre' => 'Banco prueba', 'activo' => true]);
     $cheque = \App\Models\Cheque::create([
@@ -377,7 +424,7 @@ test('recupera un intento de cheque interrumpido sin reenvío automático', func
     $cheque->cuentasPorPagar()->attach($cuenta->id, [
         'compra_id' => $comprobante->compra_id, 'monto_aplicado' => 50,
     ]);
-    config(['contabilidad.enviar_correos' => true, 'contabilidad.cheques_destinatarios' => $correo]);
+    config(['contabilidad.cheques_enviar_correos' => true, 'contabilidad.cheques_destinatarios' => $correo]);
     $this->artisan('cheques:enviar-alertas', ['--today' => '2026-11-04'])->assertSuccessful();
     $this->artisan('cheques:enviar-alertas', ['--today' => '2026-11-04'])->assertSuccessful();
     expect($alerta->fresh()->historial_correo[0]['estado'])->toBe('enviado')

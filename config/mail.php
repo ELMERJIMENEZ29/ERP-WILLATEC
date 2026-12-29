@@ -49,6 +49,21 @@ return [
             'local_domain' => env('MAIL_EHLO_DOMAIN', parse_url((string) env('APP_URL', 'http://localhost'), PHP_URL_HOST)),
         ],
 
+        'cobranza' => [
+            'transport' => 'smtp',
+            'scheme' => env('COBRANZA_MAIL_SCHEME', env('MAIL_SCHEME')),
+            'host' => env('COBRANZA_MAIL_HOST', env('MAIL_HOST', '127.0.0.1')),
+            'port' => env('COBRANZA_MAIL_PORT', env('MAIL_PORT', 587)),
+            'username' => env('COBRANZA_MAIL_USERNAME', 'cobranza@willatec.com'),
+            'password' => env('COBRANZA_MAIL_PASSWORD'),
+            'timeout' => 30,
+            'local_domain' => env('MAIL_EHLO_DOMAIN', parse_url((string) env('APP_URL', 'http://localhost'), PHP_URL_HOST)),
+            'from' => [
+                'address' => env('COBRANZA_MAIL_FROM_ADDRESS', env('COBRANZA_MAIL_USERNAME', 'cobranza@willatec.com')),
+                'name' => env('COBRANZA_MAIL_FROM_NAME', 'Cobranza - Willatec S.A.C.'),
+            ],
+        ],
+
         'hosting' => [
             'transport' => env('HOSTING_MAIL_MAILER', 'smtp'),
             'scheme' => env('HOSTING_MAIL_SCHEME'),

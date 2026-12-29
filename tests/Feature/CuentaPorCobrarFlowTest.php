@@ -20,7 +20,12 @@ uses(RefreshDatabase::class);
 
 test('cobranza simulada registra un solo recordatorio y agradecimiento', function () {
     config(['contabilidad.enviar_correos' => true]);
-    \Illuminate\Support\Facades\Mail::fake();
+    config(['mail.default' => 'array', 'mail.mailers.cobranza.transport' => 'array',
+        'mail.mailers.cobranza.from.address' => 'cobranza@example.test',
+        'mail.from.address' => 'licencias@example.test']);
+    $licencias = \Illuminate\Support\Facades\Mail::mailer('array')->getSymfonyTransport();
+    $transporte = \Illuminate\Support\Facades\Mail::mailer('cobranza')->getSymfonyTransport();
+    expect($transporte)->toBeInstanceOf(\Illuminate\Mail\Transport\ArrayTransport::class);
     $moneda = Moneda::create(['codigo' => 'PEN', 'simbolo' => 'S/']);
     $comprobante = Comprobante::create([
         'tipo_operacion' => 'venta', 'tipo_comprobante' => '01', 'serie' => 'F001', 'numero' => '901',
@@ -33,15 +38,66 @@ test('cobranza simulada registra un solo recordatorio y agradecimiento', functio
         'cobranza_automatica' => true, 'correo_cobranza' => 'pruebas@example.test',
     ]);
     $servicio = app(\App\Services\ComunicacionesCobranzaService::class);
+    config(['contabilidad.enviar_correos' => false, 'contabilidad.cobranza_prueba' => 'outlook@example.test']);
+    $this->artisan('cobranza:probar', ['--dry-run' => true, '--cuenta' => $cuenta->id])
+        ->expectsOutputToContain('outlook@example.test')->expectsOutputToContain('vencimiento | [PRUEBA]')->assertSuccessful();
+    $this->artisan('cobranza:probar', ['--cuenta' => $cuenta->id, '--today' => now('America/Lima')->addDays(5)->toDateString()])
+        ->expectsOutputToContain('mora | [PRUEBA]')->assertSuccessful();
+    $this->artisan('cobranza:probar', ['--cuenta' => $cuenta->id, '--dry-run' => true, '--enviar' => true])->assertFailed();
+    $this->artisan('cobranza:probar', ['--cuenta' => $cuenta->id, '--today' => '2026-02-30'])->assertFailed();
+    $this->artisan('cobranza:probar', ['--enviar' => true])->assertFailed();
+    $this->artisan('cobranza:probar', ['--cuenta' => $cuenta->id, '--tipo' => 'agradecimiento', '--enviar' => true])->assertFailed();
+    $this->artisan('cobranza:previsualizar')->assertFailed();
+    $this->artisan('cobranza:probar', ['--cuenta' => $cuenta->id, '--today' => now('America/Lima')->subDays(7)->toDateString()])->assertFailed();
+    $this->artisan('cobranza:probar', ['--cuenta' => $cuenta->id, '--today' => $cuenta->fecha_vencimiento->toDateString()])
+        ->expectsOutputToContain('vencimiento | [PRUEBA]')->assertSuccessful();
+    $cuenta->update(['cobranza_automatica' => false]);
+    $this->artisan('cobranza:probar', ['--cuenta' => $cuenta->id, '--enviar' => true])->assertFailed();
+    $cuenta->update(['cobranza_automatica' => true]);
+    $comprobante->update(['receptor_nombre' => 'Receptor de la factura']);
+    $this->assertDatabaseCount('comunicaciones_cobranza', 0);
+    expect($transporte->messages())->toHaveCount(0);
+    $this->artisan('cobranza:probar', ['--enviar' => true, '--cuenta' => $cuenta->id, '--tipo' => 'mora',
+        '--today' => now('America/Lima')->addDays(5)->toDateString()])->assertSuccessful();
+    $mensaje = $transporte->messages()->sole()->getOriginalMessage();
+    expect($mensaje->getHtmlBody())->toContain('F001-901', 'S/ 80.00', 'FACTURA VENCIDA', 'Receptor de la factura')->not->toContain('demostración', 'F001-00001234');
+    expect($mensaje->getFrom()[0]->getAddress())->toBe('cobranza@example.test');
+    expect($mensaje->getTo()[0]->getAddress())->toBe('outlook@example.test');
+    $transporte->flush();
+    $this->assertDatabaseCount('comunicaciones_cobranza', 0);
+    config(['contabilidad.enviar_correos' => true]);
     $servicio->procesar($cuenta->id);
     $servicio->procesar($cuenta->id);
     $this->assertDatabaseCount('comunicaciones_cobranza', 1);
     $this->assertDatabaseHas('comunicaciones_cobranza', ['tipo' => 'vencimiento', 'estado' => 'enviado']);
+    $html = $transporte->messages()->first()->getOriginalMessage()->getHtmlBody();
+    expect($html)->toContain('PRÓXIMO VENCIMIENTO', 'F001-901', 'S/ 80.00', '191-2494330-0-51', 'cid:')
+        ->not->toContain('FACTURA VENCIDA');
+    $cuenta->update(['fecha_vencimiento' => now('America/Lima')->subDays(2)->toDateString()]);
+    $servicio->procesar($cuenta->id);
+    $servicio->procesar($cuenta->id);
+    $this->assertDatabaseHas('comunicaciones_cobranza', ['tipo' => 'mora', 'estado' => 'enviado']);
+    expect($transporte->messages()->last()->getOriginalMessage()->getHtmlBody())->toContain('FACTURA VENCIDA', 'hace 2 días');
+    $cuenta->cobros()->create([
+        'fecha_cobro' => now()->toDateString(), 'monto' => 118, 'moneda_id' => $moneda->id,
+        'estado' => Cobro::ESTADO_REGISTRADO, 'referencia' => 'OP-123 <prueba>',
+    ]);
     $cuenta->update(['estado' => CuentaPorCobrar::ESTADO_COBRADA, 'saldo' => 0]);
+    $this->artisan('cobranza:probar', ['--cuenta' => $cuenta->id, '--tipo' => 'agradecimiento', '--dry-run' => true])
+        ->expectsOutputToContain('agradecimiento | [PRUEBA]')->assertSuccessful();
     $servicio->procesar($cuenta->id, true);
     $servicio->procesar($cuenta->id, true);
-    $this->assertDatabaseCount('comunicaciones_cobranza', 2);
+    $this->assertDatabaseCount('comunicaciones_cobranza', 3);
     $this->assertDatabaseHas('comunicaciones_cobranza', ['tipo' => 'agradecimiento', 'estado' => 'enviado']);
+    expect($transporte->messages())->toHaveCount(3);
+    foreach ($transporte->messages() as $mensaje) {
+        expect($mensaje->getOriginalMessage()->getHtmlBody())->toContain('width="164" height="46"', 'cid:');
+        expect($mensaje->getOriginalMessage()->getFrom()[0]->getAddress())->toBe('cobranza@example.test');
+    }
+    expect($licencias->messages())->toHaveCount(0);
+    expect($transporte->messages()->last()->getOriginalMessage()->getHtmlBody())
+        ->toContain('CONFIRMACIÓN DE PAGO', 'OP-123 &lt;prueba&gt;', 'S/ 118.00')
+        ->not->toContain('DATOS BANCARIOS');
 });
 
 test('genera cuenta por cobrar desde comprobante de venta y sincroniza oc', function () {

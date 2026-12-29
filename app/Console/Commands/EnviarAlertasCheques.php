@@ -16,15 +16,49 @@ class EnviarAlertasCheques extends Command
 
     protected $description = 'Genera alertas internas de cheques según los plazos contables configurados';
 
+    private array $direcciones = [];
+
+    private bool $falloEnvio = false;
+
     public function handle(WorkflowNotificationService $notifications): int
     {
+        $this->falloEnvio = false;
+        $this->direcciones = [];
+        foreach (['para' => 'cheques_destinatarios', 'cc' => 'cheques_cc'] as $tipo => $clave) {
+            foreach (explode(',', (string) config("contabilidad.{$clave}")) as $valor) {
+                $correo = strtolower(trim($valor));
+                if ($correo === '') {
+                    continue;
+                }
+                if (! filter_var($correo, FILTER_VALIDATE_EMAIL)) {
+                    $this->error("Dirección inválida en {$clave}. Revisa la configuración de cheques.");
+                    $this->falloEnvio = true;
+                    continue;
+                }
+                $this->direcciones[$correo] ??= $tipo;
+            }
+        }
+        if ($this->option('dry-run')) {
+            $this->line('Simulación sin envíos. Remitente: '.config('mail.from.address'));
+            $this->line('Envíos de cheques: '.(config('contabilidad.cheques_enviar_correos') ? 'habilitados' : 'deshabilitados'));
+            foreach (['para' => 'Para', 'cc' => 'CC'] as $tipo => $etiqueta) {
+                $this->line($etiqueta.': '.implode(', ', array_keys($this->direcciones, $tipo, true)));
+            }
+        }
+        if (! in_array('para', $this->direcciones, true) && config('contabilidad.cheques_enviar_correos')) {
+            $this->error('Faltan destinatarios principales de cheques.');
+            $this->falloEnvio = true;
+        }
+        if ($this->falloEnvio) {
+            $this->direcciones = [];
+        }
         $today = $this->option('today')
             ? Carbon::createFromFormat('Y-m-d', (string) $this->option('today'))->startOfDay()
             : Carbon::today('America/Lima');
         if (! $this->option('dry-run')) {
             $this->detectarIntentosAbandonados();
         }
-        if (! $this->option('dry-run') && config('contabilidad.enviar_correos')) {
+        if (! $this->option('dry-run') && config('contabilidad.cheques_enviar_correos')) {
             $this->reintentarFallosConfirmados($today);
         }
         $sent = 0;
@@ -33,7 +67,8 @@ class EnviarAlertasCheques extends Command
             fn ($valor) => ctype_digit($valor) && (int) $valor <= 365
         )));
         if ($plazos === []) {
-            return self::SUCCESS;
+            $this->error('Configura al menos un plazo de alerta entre 0 y 365 días.');
+            return self::FAILURE;
         }
 
         Cheque::query()
@@ -54,7 +89,7 @@ class EnviarAlertasCheques extends Command
                         ->whereDate('fecha_vencimiento', $vencimiento->toDateString())
                         ->where('dias_antes', $days)
                         ->exists();
-                    if ($alreadySent && ($this->option('dry-run') || ! config('contabilidad.enviar_correos'))) {
+                    if ($alreadySent && ($this->option('dry-run') || ! config('contabilidad.cheques_enviar_correos'))) {
                         continue;
                     }
                     if (! $this->option('dry-run')) {
@@ -74,7 +109,7 @@ class EnviarAlertasCheques extends Command
                                 ['cheque_id' => $cheque->id, 'dias_restantes' => $days]
                             );
                         }
-                        if (config('contabilidad.enviar_correos')) {
+                        if (config('contabilidad.cheques_enviar_correos')) {
                             $this->enviarCorreos($cheque, $alerta, $mensaje);
                         }
                     }
@@ -84,29 +119,33 @@ class EnviarAlertasCheques extends Command
 
         $this->info("Alertas de cheques: {$sent}");
 
-        return self::SUCCESS;
+        return $this->falloEnvio ? self::FAILURE : self::SUCCESS;
     }
 
     private function enviarCorreos(Cheque $cheque, ChequeAlertaEnviada $alerta, string $texto, bool $soloReintentos = false): void
     {
-        $destinatarios = array_unique(array_map('trim', explode(',', (string) config('contabilidad.cheques_destinatarios'))));
-        foreach ($destinatarios as $correo) {
-            if (! filter_var($correo, FILTER_VALIDATE_EMAIL) || ! $this->chequeVigente($cheque, $alerta)) {
-                continue;
-            }
-            $reclamado = DB::transaction(function () use ($alerta, $correo, $soloReintentos): bool {
-                $fila = ChequeAlertaEnviada::query()->lockForUpdate()->findOrFail($alerta->id);
-                $historial = $fila->historial_correo ?? [];
+        if (! $this->direcciones || ! $this->chequeVigente($cheque, $alerta)) {
+            return;
+        }
+
+        // Reclamar el conjunto bajo un mismo bloqueo evita duplicar copias en ejecuciones concurrentes.
+        $grupo = DB::transaction(function () use ($alerta, $soloReintentos): array {
+            $fila = ChequeAlertaEnviada::query()->lockForUpdate()->findOrFail($alerta->id);
+            $historial = $fila->historial_correo ?? [];
+            $grupo = ['para' => [], 'cc' => []];
+            foreach ($this->direcciones as $correo => $tipo) {
                 $indice = array_search($correo, array_column($historial, 'destinatario'), true);
                 $previo = $indice === false ? null : $historial[$indice];
                 if ($soloReintentos && ! $previo) {
-                    return false;
+                    continue;
                 }
                 if ($previo && ($previo['estado'] !== 'fallido_confirmado' || ($previo['intentos'] ?? 1) >= 3)) {
-                    return false;
+                    continue;
                 }
+                $grupo[$tipo][] = $correo;
                 $historial[$indice === false ? count($historial) : $indice] = [
-                    'destinatario' => $correo, 'fecha' => now()->toIso8601String(), 'estado' => 'procesando',
+                    'destinatario' => $correo, 'tipo_destinatario' => $tipo,
+                    'fecha' => now()->toIso8601String(), 'estado' => 'procesando',
                     'intentos' => ($previo['intentos'] ?? 0) + 1,
                     'conciliaciones' => $previo['conciliaciones'] ?? [],
                     'resultados_anteriores' => $previo ? [
@@ -114,33 +153,48 @@ class EnviarAlertasCheques extends Command
                         array_intersect_key($previo, array_flip(['fecha', 'estado', 'error'])),
                     ] : [],
                 ];
+            }
+            if ($grupo['para'] || $grupo['cc']) {
                 $fila->update(['historial_correo' => $historial]);
-                return true;
-            });
-            if (! $reclamado) {
-                continue;
             }
-            $estado = 'omitido';
-            $error = null;
-            if ($this->chequeVigente($cheque, $alerta)) {
-                try {
-                    Mail::raw($texto, fn ($mensaje) => $mensaje->to($correo)->subject("Vencimiento de cheque {$cheque->numero}"));
-                    $estado = 'enviado';
-                } catch (\Throwable $fallo) {
-                    $estado = 'incierto';
-                    $error = class_basename($fallo);
-                }
-            }
-            DB::transaction(function () use ($alerta, $correo, $estado, $error): void {
-                $fila = ChequeAlertaEnviada::query()->lockForUpdate()->findOrFail($alerta->id);
-                $historial = $fila->historial_correo;
-                $indice = array_search($correo, array_column($historial, 'destinatario'), true);
-                if ($indice !== false && $historial[$indice]['estado'] === 'procesando') {
-                    $historial[$indice] = [...$historial[$indice], 'estado' => $estado, 'error' => $error];
-                    $fila->update(['historial_correo' => $historial]);
-                }
-            });
+
+            return $grupo;
+        });
+
+        $destinos = array_merge($grupo['para'], $grupo['cc']);
+        if (! $destinos) {
+            return;
         }
+        $estado = 'omitido';
+        $error = null;
+        if ($this->chequeVigente($cheque, $alerta)) {
+            try {
+                $enviado = Mail::raw($texto, function ($mensaje) use ($grupo, $cheque) {
+                    $mensaje->subject("Vencimiento de cheque {$cheque->numero}");
+                    // Un reintento puede tener solo la copia pendiente.
+                    $mensaje->to($grupo['para'] ?: $grupo['cc']);
+                    if ($grupo['para'] && $grupo['cc']) {
+                        $mensaje->cc($grupo['cc']);
+                    }
+                });
+                $estado = $enviado === null ? 'omitido' : 'enviado';
+            } catch (\Throwable $fallo) {
+                $estado = 'incierto';
+                $error = class_basename($fallo);
+                $this->error("Entrega incierta de alerta #{$alerta->id}. Revisa el transporte antes de reintentar.");
+                $this->falloEnvio = true;
+            }
+        }
+        DB::transaction(function () use ($alerta, $destinos, $estado, $error): void {
+            $fila = ChequeAlertaEnviada::query()->lockForUpdate()->findOrFail($alerta->id);
+            $historial = $fila->historial_correo;
+            foreach ($historial as $indice => $entrada) {
+                if (in_array($entrada['destinatario'], $destinos, true) && $entrada['estado'] === 'procesando') {
+                    $historial[$indice] = [...$entrada, 'estado' => $estado, 'error' => $error];
+                }
+            }
+            $fila->update(['historial_correo' => $historial]);
+        });
     }
 
     private function reintentarFallosConfirmados(Carbon $today): void
@@ -192,7 +246,7 @@ class EnviarAlertasCheques extends Command
 
     private function chequeVigente(Cheque $cheque, ChequeAlertaEnviada $alerta): bool
     {
-        return (bool) config('contabilidad.enviar_correos')
+        return (bool) config('contabilidad.cheques_enviar_correos')
             && Cheque::query()->whereKey($cheque->id)->whereIn('estado', ['registrado', 'entregado'])
                 ->whereDate('fecha_cheque', $alerta->fecha_vencimiento->toDateString())->exists();
     }
