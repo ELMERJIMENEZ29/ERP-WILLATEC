@@ -30,7 +30,20 @@ return [
     |
     */
 
-    'connections' => [
+    'connections' => env('APP_ENV') === 'testing' ? [
+        'pgsql_testing' => [
+            'driver' => 'pgsql',
+            'host' => '127.0.0.1',
+            'port' => 55432,
+            'database' => 'erp_willatec_testing',
+            'username' => 'erp_willatec_test',
+            'password' => env('WILLATEC_TEST_PASSWORD'),
+            'charset' => 'utf8',
+            'prefix' => '',
+            'search_path' => 'public',
+            'sslmode' => 'disable',
+        ],
+    ] : [
 
         'sqlite' => [
             'driver' => 'sqlite',

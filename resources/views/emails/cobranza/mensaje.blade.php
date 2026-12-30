@@ -80,7 +80,7 @@ $simbolo = fn ($codigo) => match ($codigo) { 'PEN' => 'S/', 'USD' => 'US$', defa
                                         <h1 style="font-size:23px;line-height:1.2;margin:0 0 6px">{{ $confirmado ? 'CONFIRMACIÓN DE PAGO' : 'AVISO DE COBRANZA' }}</h1>
                                         <span style="color:#245585;font-size:13px;font-weight:bold;letter-spacing:1px">{{ $confirmado ? 'PAGOS RECIBIDOS Y REGISTRADOS' : ($tipo === 'mora' ? 'FACTURA VENCIDA' : ($dias === 0 ? 'VENCE HOY' : 'PRÓXIMO VENCIMIENTO')) }}</span>
                                     </td>
-                                    <td class="bloque" align="right" style="padding:9px 0"><img src="{{ $imagen }}" alt="WILLATEC" width="164" height="46" style="display:block;max-width:100%;height:auto"></td>
+                                    <td class="bloque" align="right" style="padding:9px 0"><img src="{{ $imagen }}" alt="WILLATEC" width="220" height="62" style="display:block;max-width:100%;height:auto"></td>
                                 </tr>
                             </table>
                         </td>
