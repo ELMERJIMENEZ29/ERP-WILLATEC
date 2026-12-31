@@ -3,11 +3,24 @@
 namespace App\Http\Controllers\Api;
 
 use App\Http\Controllers\Controller;
+use App\Models\TipoCliente;
 use App\Models\Cliente;
 use Illuminate\Http\Request;
 
 class ClienteController extends Controller
 {
+    /**
+     * Obtener el catálogo de tipos de clientes.
+     */
+    public function indexTiposClientes()
+    {
+        return response()->json(
+            TipoCliente::query()
+                ->select('id', 'nombre')
+                ->orderBy('id')
+                ->get()
+        );
+    }
     // Listar Clientes
     public function index(Request $request)
     {

@@ -54,7 +54,7 @@ class Comprobante extends Model
         'detraccion_codigo',
         'detraccion_cuenta',
         'estado',
-        'xml_hash',
+        'conversion_pen', 'xml_hash',
         'archivo_path',
         'xml_path',
         'observacion',
@@ -68,7 +68,7 @@ class Comprobante extends Model
             'fecha_vencimiento' => 'date:Y-m-d',
             'subtotal' => 'decimal:2',
             'igv' => 'decimal:2',
-            'total' => 'decimal:2',
+            'conversion_pen' => 'array', 'total' => 'decimal:2',
             'detraccion_porcentaje' => 'decimal:4',
             'detraccion_monto_original' => 'decimal:2',
         ];

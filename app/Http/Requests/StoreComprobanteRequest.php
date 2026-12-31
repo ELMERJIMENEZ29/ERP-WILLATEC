@@ -44,6 +44,7 @@ class StoreComprobanteRequest extends FormRequest
             'fecha_vencimiento_origen' => ['nullable', Rule::in(['xml', 'manual', 'contado', 'pendiente'])],
             'condicion_pago' => ['nullable', Rule::in(['contado', 'cheque_30_dias', 'credito_15_dias', 'credito_30_dias', 'credito_45_dias', 'credito_60_dias', 'efectivo_dev', 'tarjeta_dev'])],
             'moneda_id' => ['nullable', 'integer', 'exists:monedas,id'],
+            'tc_manual' => ['nullable', 'numeric', 'gt:0', 'decimal:0,6'],
             'subtotal' => ['nullable', 'numeric', 'min:0'],
             'igv' => ['nullable', 'numeric', 'min:0'],
             'total' => ['required', 'numeric', 'min:0'],

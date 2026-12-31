@@ -14,9 +14,11 @@ class EstimacionSunatController
             'mes' => ['nullable', 'integer', 'between:1,12'],
             'tipo_cambio' => ['nullable', 'numeric', 'gt:0', 'decimal:0,6'],
         ]);
+
         return response()->json([
-            ...$servicio->calcular((int) $datos['anio'], isset($datos['mes']) ? (int) $datos['mes'] : null, (float) ($datos['tipo_cambio'] ?? 3.30)),
-            'referencial' => ! isset($datos['tipo_cambio']),
+            ...$servicio->calcular((int) $datos['anio'], isset($datos['mes']) ? (int) $datos['mes'] : null,
+                isset($datos['tipo_cambio']) ? (string) $datos['tipo_cambio'] : null),
+            'referencial' => true,
             'generado_en' => now('America/Lima')->toIso8601String(),
             'generado_por' => $request->user()->name ?? $request->user()->email,
         ]);

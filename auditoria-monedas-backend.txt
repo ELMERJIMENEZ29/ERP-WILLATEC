@@ -1,0 +1,825 @@
+﻿
+
+Path       : C:\Users\VENTAS-ELMER\Desktop\ERP-WILLATEC\ERP-WILLATEC\app\Console\Commands\SyncProductosExternos.php
+LineNumber : 35
+Line       :             ->with('cotizacion:id,moneda_id,plantilla_id')
+
+Path       : C:\Users\VENTAS-ELMER\Desktop\ERP-WILLATEC\ERP-WILLATEC\app\Console\Commands\SyncProductosExternos.php
+LineNumber : 57
+Line       :                                 'moneda_id' => $item->cotizacion?->moneda_id,
+
+Path       : C:\Users\VENTAS-ELMER\Desktop\ERP-WILLATEC\ERP-WILLATEC\app\Http\Controllers\Api\ChequeController.php
+LineNumber : 68
+Line       :             'moneda_id' => ['nullable', 'exists:monedas,id'],
+
+Path       : C:\Users\VENTAS-ELMER\Desktop\ERP-WILLATEC\ERP-WILLATEC\app\Http\Controllers\Api\ChequeController.php
+LineNumber : 92
+Line       :             $moneda = $data['moneda_id'] ?? null;
+
+Path       : C:\Users\VENTAS-ELMER\Desktop\ERP-WILLATEC\ERP-WILLATEC\app\Http\Controllers\Api\ChequeController.php
+LineNumber : 96
+Line       :                 $moneda ??= $cuenta->moneda_id;
+
+Path       : C:\Users\VENTAS-ELMER\Desktop\ERP-WILLATEC\ERP-WILLATEC\app\Http\Controllers\Api\ChequeController.php
+LineNumber : 99
+Line       :                     || (int) $moneda !== (int) $cuenta->moneda_id || $cuenta->estado === CuentaPorPagar::ESTADO_ANULADA
+
+Path       : C:\Users\VENTAS-ELMER\Desktop\ERP-WILLATEC\ERP-WILLATEC\app\Http\Controllers\Api\ChequeController.php
+LineNumber : 123
+Line       :             $cheque = Cheque::create([...$data, 'proveedor_id' => $proveedor, 'moneda_id' => $moneda, 'creado_por' => $request->user()?->id]);
+
+Path       : C:\Users\VENTAS-ELMER\Desktop\ERP-WILLATEC\ERP-WILLATEC\app\Http\Controllers\Api\ChequeController.php
+LineNumber : 164
+Line       :                             'moneda_id' => $cuenta->moneda_id,
+
+Path       : C:\Users\VENTAS-ELMER\Desktop\ERP-WILLATEC\ERP-WILLATEC\app\Http\Controllers\Api\ClienteController.php
+LineNumber : 67
+Line       :             'moneda_id' => 'nullable|exists:monedas,id',
+
+Path       : C:\Users\VENTAS-ELMER\Desktop\ERP-WILLATEC\ERP-WILLATEC\app\Http\Controllers\Api\ClienteController.php
+LineNumber : 79
+Line       :             'moneda_id' => $request->moneda_id,
+
+Path       : C:\Users\VENTAS-ELMER\Desktop\ERP-WILLATEC\ERP-WILLATEC\app\Http\Controllers\Api\ClienteController.php
+LineNumber : 123
+Line       :             'moneda_id' => 'nullable|exists:monedas,id',
+
+Path       : C:\Users\VENTAS-ELMER\Desktop\ERP-WILLATEC\ERP-WILLATEC\app\Http\Controllers\Api\ClienteController.php
+LineNumber : 135
+Line       :             'moneda_id',
+
+Path       : C:\Users\VENTAS-ELMER\Desktop\ERP-WILLATEC\ERP-WILLATEC\app\Http\Controllers\Api\CompraController.php
+LineNumber : 33
+Line       :                 
+             'items:id,compra_id,requerimiento_compra_item_id,oc_emitida_item_id,producto_id,producto_externo_id,descripcion,cantidad,cantidad_recibida,costo_unitario_estimado,moneda_id,estado',
+
+Path       : C:\Users\VENTAS-ELMER\Desktop\ERP-WILLATEC\ERP-WILLATEC\app\Http\Controllers\Api\CompraController.php
+LineNumber : 100
+Line       :             unset($datos['moneda_id']);
+
+Path       : C:\Users\VENTAS-ELMER\Desktop\ERP-WILLATEC\ERP-WILLATEC\app\Http\Controllers\Api\CompraController.php
+LineNumber : 102
+Line       :                 unset($datos['items'][$indice]['costo_unitario_estimado'], $datos['items'][$indice]['moneda_id']);
+
+Path       : C:\Users\VENTAS-ELMER\Desktop\ERP-WILLATEC\ERP-WILLATEC\app\Http\Controllers\Api\CompraController.php
+LineNumber : 136
+Line       :             $compra->load('comprobantes:id,compra_id,tipo_operacion,tipo_comprobante,serie,numero,total,moneda_id,estado');
+
+Path       : C:\Users\VENTAS-ELMER\Desktop\ERP-WILLATEC\ERP-WILLATEC\app\Http\Controllers\Api\CompraController.php
+LineNumber : 138
+Line       :             $monedaConsistente = $compra->moneda_id && $facturas->every(fn ($factura) => $factura->moneda_id === $compra->moneda_id);
+
+Path       : C:\Users\VENTAS-ELMER\Desktop\ERP-WILLATEC\ERP-WILLATEC\app\Http\Controllers\Api\ComprobanteController.php
+LineNumber : 91
+Line       :             )->toArray(), 'monedas' => \App\Models\Moneda::whereIn('codigo', ['PEN', 'USD'])->get(['id', 'codigo'])]
+
+Path       : C:\Users\VENTAS-ELMER\Desktop\ERP-WILLATEC\ERP-WILLATEC\app\Http\Controllers\Api\ComprobanteController.php
+LineNumber : 131
+Line       :             'moneda_id' => ['nullable', 'integer', 'exists:monedas,id'],
+
+Path       : C:\Users\VENTAS-ELMER\Desktop\ERP-WILLATEC\ERP-WILLATEC\app\Http\Controllers\Api\ComprobanteController.php
+LineNumber : 142
+Line       :             $validated['moneda_id'] ??= $compra->moneda_id;
+
+Path       : C:\Users\VENTAS-ELMER\Desktop\ERP-WILLATEC\ERP-WILLATEC\app\Http\Controllers\Api\CotizacionController.php
+LineNumber : 138
+Line       :     private function monedaIdParaPlantilla(int $plantillaId, int $monedaIdSolicitada): int
+
+Path       : C:\Users\VENTAS-ELMER\Desktop\ERP-WILLATEC\ERP-WILLATEC\app\Http\Controllers\Api\CotizacionController.php
+LineNumber : 141
+Line       :             return $monedaIdSolicitada;
+
+Path       : C:\Users\VENTAS-ELMER\Desktop\ERP-WILLATEC\ERP-WILLATEC\app\Http\Controllers\Api\CotizacionController.php
+LineNumber : 144
+Line       :         return (int) (Moneda::where('codigo', 'PEN')->value('id') ?? $monedaIdSolicitada);
+
+Path       : C:\Users\VENTAS-ELMER\Desktop\ERP-WILLATEC\ERP-WILLATEC\app\Http\Controllers\Api\CotizacionController.php
+LineNumber : 355
+Line       :             'moneda_id' => 'required|exists:monedas,id',
+
+Path       : C:\Users\VENTAS-ELMER\Desktop\ERP-WILLATEC\ERP-WILLATEC\app\Http\Controllers\Api\CotizacionController.php
+LineNumber : 379
+Line       :         $monedaId = $this->monedaIdParaPlantilla($request->integer('plantilla_id'), $request->integer('moneda_id'));
+
+Path       : C:\Users\VENTAS-ELMER\Desktop\ERP-WILLATEC\ERP-WILLATEC\app\Http\Controllers\Api\CotizacionController.php
+LineNumber : 403
+Line       :             'moneda_id' => $monedaId,
+
+Path       : C:\Users\VENTAS-ELMER\Desktop\ERP-WILLATEC\ERP-WILLATEC\app\Http\Controllers\Api\CotizacionController.php
+LineNumber : 437
+Line       :             'moneda_id' => 'required|exists:monedas,id',
+
+Path       : C:\Users\VENTAS-ELMER\Desktop\ERP-WILLATEC\ERP-WILLATEC\app\Http\Controllers\Api\CotizacionController.php
+LineNumber : 481
+Line       :             $monedaId = $this->monedaIdParaPlantilla($request->integer('plantilla_id'), $request->integer('moneda_id'));
+
+Path       : C:\Users\VENTAS-ELMER\Desktop\ERP-WILLATEC\ERP-WILLATEC\app\Http\Controllers\Api\CotizacionController.php
+LineNumber : 493
+Line       :                 'moneda_id' => $monedaId,
+
+Path       : C:\Users\VENTAS-ELMER\Desktop\ERP-WILLATEC\ERP-WILLATEC\app\Http\Controllers\Api\CotizacionController.php
+LineNumber : 863
+Line       :                 'moneda_id' => $cotizacion->moneda_id,
+
+Path       : C:\Users\VENTAS-ELMER\Desktop\ERP-WILLATEC\ERP-WILLATEC\app\Http\Controllers\Api\CotizacionController.php
+LineNumber : 1004
+Line       :                 'moneda_id' => $item->cotizacion->moneda_id,
+
+Path       : C:\Users\VENTAS-ELMER\Desktop\ERP-WILLATEC\ERP-WILLATEC\app\Http\Controllers\Api\CotizacionController.php
+LineNumber : 1730
+Line       :             'moneda_id',
+
+Path       : C:\Users\VENTAS-ELMER\Desktop\ERP-WILLATEC\ERP-WILLATEC\app\Http\Controllers\Api\CotizacionController.php
+LineNumber : 1781
+Line       :         $cotizacion->setRelation('moneda', Moneda::find($cotizacion->moneda_id) ?: $cotizacion->moneda);
+
+Path       : C:\Users\VENTAS-ELMER\Desktop\ERP-WILLATEC\ERP-WILLATEC\app\Http\Controllers\Api\CotizacionController.php
+LineNumber : 1865
+Line       :             Moneda::query()
+
+Path       : C:\Users\VENTAS-ELMER\Desktop\ERP-WILLATEC\ERP-WILLATEC\app\Http\Controllers\Api\CotizacionController.php
+LineNumber : 1884
+Line       :             'moneda_id' => 'required|exists:monedas,id',
+
+Path       : C:\Users\VENTAS-ELMER\Desktop\ERP-WILLATEC\ERP-WILLATEC\app\Http\Controllers\Api\CotizacionController.php
+LineNumber : 1949
+Line       :             $monedaId = $this->monedaIdParaPlantilla($request->integer('plantilla_id'), $request->integer('moneda_id'));
+
+Path       : C:\Users\VENTAS-ELMER\Desktop\ERP-WILLATEC\ERP-WILLATEC\app\Http\Controllers\Api\CotizacionController.php
+LineNumber : 1975
+Line       :                 'moneda_id' => $monedaId,
+
+Path       : C:\Users\VENTAS-ELMER\Desktop\ERP-WILLATEC\ERP-WILLATEC\app\Http\Controllers\Api\CotizacionController.php
+LineNumber : 2030
+Line       :                     'moneda_id' => $monedaId,
+
+Path       : C:\Users\VENTAS-ELMER\Desktop\ERP-WILLATEC\ERP-WILLATEC\app\Http\Controllers\Api\CotizacionController.php
+LineNumber : 2100
+Line       :             'moneda_id' => 'required|exists:monedas,id',
+
+Path       : C:\Users\VENTAS-ELMER\Desktop\ERP-WILLATEC\ERP-WILLATEC\app\Http\Controllers\Api\CotizacionController.php
+LineNumber : 2183
+Line       :             $monedaId = $this->monedaIdParaPlantilla($request->integer('plantilla_id'), $request->integer('moneda_id'));
+
+Path       : C:\Users\VENTAS-ELMER\Desktop\ERP-WILLATEC\ERP-WILLATEC\app\Http\Controllers\Api\CotizacionController.php
+LineNumber : 2198
+Line       :                 'moneda_id' => $monedaId,
+
+Path       : C:\Users\VENTAS-ELMER\Desktop\ERP-WILLATEC\ERP-WILLATEC\app\Http\Controllers\Api\CotizacionController.php
+LineNumber : 2258
+Line       :                     'moneda_id' => $monedaId,
+
+Path       : C:\Users\VENTAS-ELMER\Desktop\ERP-WILLATEC\ERP-WILLATEC\app\Http\Controllers\Api\CotizacionController.php
+LineNumber : 2390
+Line       :                 'moneda_id',
+
+Path       : C:\Users\VENTAS-ELMER\Desktop\ERP-WILLATEC\ERP-WILLATEC\app\Http\Controllers\Api\CotizacionController.php
+LineNumber : 2507
+Line       :             'moneda_id' => $header['moneda_id'],
+
+Path       : C:\Users\VENTAS-ELMER\Desktop\ERP-WILLATEC\ERP-WILLATEC\app\Http\Controllers\Api\CotizacionController.php
+LineNumber : 2549
+Line       :                 'moneda_id' => $this->normalizarEnteroFirma($header['moneda_id'] ?? null),
+
+Path       : C:\Users\VENTAS-ELMER\Desktop\ERP-WILLATEC\ERP-WILLATEC\app\Http\Controllers\Api\CotizacionController.php
+LineNumber : 2680
+Line       :         $monedaId = $this->monedaIdParaPlantilla($plantillaId, (int) $payload['moneda_id']);
+
+Path       : C:\Users\VENTAS-ELMER\Desktop\ERP-WILLATEC\ERP-WILLATEC\app\Http\Controllers\Api\CotizacionController.php
+LineNumber : 2696
+Line       :             'moneda_id' => $monedaId,
+
+Path       : C:\Users\VENTAS-ELMER\Desktop\ERP-WILLATEC\ERP-WILLATEC\app\Http\Controllers\Api\CotizacionController.php
+LineNumber : 2758
+Line       :                 'moneda_id' => $monedaId,
+
+Path       : C:\Users\VENTAS-ELMER\Desktop\ERP-WILLATEC\ERP-WILLATEC\app\Http\Controllers\Api\CotizacionController.php
+LineNumber : 2802
+Line       :             'moneda_id' => 'required|exists:monedas,id',
+
+Path       : C:\Users\VENTAS-ELMER\Desktop\ERP-WILLATEC\ERP-WILLATEC\app\Http\Controllers\Api\CotizacionController.php
+LineNumber : 3182
+Line       :                 'moneda_id' => $item['moneda_id'] ?? null,
+
+Path       : C:\Users\VENTAS-ELMER\Desktop\ERP-WILLATEC\ERP-WILLATEC\app\Http\Controllers\Api\CotizacionController.php
+LineNumber : 3196
+Line       :         if (! $productoExterno->moneda_id && ! empty($item['moneda_id'])) {
+
+Path       : C:\Users\VENTAS-ELMER\Desktop\ERP-WILLATEC\ERP-WILLATEC\app\Http\Controllers\Api\CotizacionController.php
+LineNumber : 3197
+Line       :             $contextUpdates['moneda_id'] = $item['moneda_id'];
+
+Path       : C:\Users\VENTAS-ELMER\Desktop\ERP-WILLATEC\ERP-WILLATEC\app\Http\Controllers\Api\HostingController.php
+LineNumber : 37
+Line       :             'cotizaciones:id,numero,fecha,titulo,cliente_nombre,moneda_id,subtotal,igv,total',
+
+Path       : C:\Users\VENTAS-ELMER\Desktop\ERP-WILLATEC\ERP-WILLATEC\app\Http\Controllers\Api\HostingController.php
+LineNumber : 332
+Line       :             'moneda_id' => 'nullable|integer|exists:monedas,id',
+
+Path       : C:\Users\VENTAS-ELMER\Desktop\ERP-WILLATEC\ERP-WILLATEC\app\Http\Controllers\Api\HostingController.php
+LineNumber : 348
+Line       :             'cotizaciones:id,numero,fecha,titulo,cliente_nombre,moneda_id,subtotal,igv,total',
+
+Path       : C:\Users\VENTAS-ELMER\Desktop\ERP-WILLATEC\ERP-WILLATEC\app\Http\Controllers\Api\InventarioController.php
+LineNumber : 253
+Line       :             'moneda_id' => $finanzas ? 'required|exists:monedas,id' : 'prohibited',
+
+Path       : C:\Users\VENTAS-ELMER\Desktop\ERP-WILLATEC\ERP-WILLATEC\app\Http\Controllers\Api\InventarioController.php
+LineNumber : 301
+Line       :             monedaId: $finanzas ? (int) $validated['moneda_id'] : null,
+
+Path       : C:\Users\VENTAS-ELMER\Desktop\ERP-WILLATEC\ERP-WILLATEC\app\Http\Controllers\Api\InventarioController.php
+LineNumber : 325
+Line       :             'moneda_id' => 'nullable|exists:monedas,id',
+
+Path       : C:\Users\VENTAS-ELMER\Desktop\ERP-WILLATEC\ERP-WILLATEC\app\Http\Controllers\Api\InventarioController.php
+LineNumber : 354
+Line       :             monedaId: isset($validated['moneda_id']) ? (int) $validated['moneda_id'] : null,
+
+Path       : C:\Users\VENTAS-ELMER\Desktop\ERP-WILLATEC\ERP-WILLATEC\app\Http\Controllers\Api\LicenciaController.php
+LineNumber : 37
+Line       :             'cotizaciones:id,numero,fecha,titulo,cliente_nombre,moneda_id,subtotal,igv,total',
+
+Path       : C:\Users\VENTAS-ELMER\Desktop\ERP-WILLATEC\ERP-WILLATEC\app\Http\Controllers\Api\LicenciaController.php
+LineNumber : 322
+Line       :             'moneda_id' => 'nullable|integer|exists:monedas,id',
+
+Path       : C:\Users\VENTAS-ELMER\Desktop\ERP-WILLATEC\ERP-WILLATEC\app\Http\Controllers\Api\LicenciaController.php
+LineNumber : 337
+Line       :                 'cotizaciones:id,numero,fecha,titulo,cliente_nombre,moneda_id,subtotal,igv,total',
+
+Path       : C:\Users\VENTAS-ELMER\Desktop\ERP-WILLATEC\ERP-WILLATEC\app\Http\Controllers\Api\OcRecibidaController.php
+LineNumber : 484
+Line       :             $monedaId = $ocRecibida->cotizacion?->moneda_id;
+
+Path       : C:\Users\VENTAS-ELMER\Desktop\ERP-WILLATEC\ERP-WILLATEC\app\Http\Controllers\Api\OcRecibidaController.php
+LineNumber : 523
+Line       :                         monedaId: $monedaId
+
+Path       : C:\Users\VENTAS-ELMER\Desktop\ERP-WILLATEC\ERP-WILLATEC\app\Http\Controllers\Api\OcRecibidaController.php
+LineNumber : 701
+Line       :         $monedaId = $ocRecibida->cotizacion?->moneda_id;
+
+Path       : C:\Users\VENTAS-ELMER\Desktop\ERP-WILLATEC\ERP-WILLATEC\app\Http\Controllers\Api\OcRecibidaController.php
+LineNumber : 748
+Line       :                     monedaId: $monedaId
+
+Path       : C:\Users\VENTAS-ELMER\Desktop\ERP-WILLATEC\ERP-WILLATEC\app\Http\Controllers\Api\OcRecibidaController.php
+LineNumber : 825
+Line       :         $monedaId = $ocRecibida->cotizacion?->moneda_id;
+
+Path       : C:\Users\VENTAS-ELMER\Desktop\ERP-WILLATEC\ERP-WILLATEC\app\Http\Controllers\Api\OcRecibidaController.php
+LineNumber : 863
+Line       :                 monedaId: $monedaId,
+
+Path       : C:\Users\VENTAS-ELMER\Desktop\ERP-WILLATEC\ERP-WILLATEC\app\Http\Controllers\Api\ProductoController.php
+LineNumber : 122
+Line       :                 'cotizacion:id,numero,titulo,fecha,user_id,cliente_id,cliente_nombre,moneda_id,estado_cotizacion_id',
+
+Path       : C:\Users\VENTAS-ELMER\Desktop\ERP-WILLATEC\ERP-WILLATEC\app\Http\Controllers\Api\ProductoController.php
+LineNumber : 251
+Line       :             'moneda_id' => $request->moneda_id,
+
+Path       : C:\Users\VENTAS-ELMER\Desktop\ERP-WILLATEC\ERP-WILLATEC\app\Http\Controllers\Api\ProductoController.php
+LineNumber : 305
+Line       :             'moneda_id',
+
+Path       : C:\Users\VENTAS-ELMER\Desktop\ERP-WILLATEC\ERP-WILLATEC\app\Http\Controllers\Api\ProductoController.php
+LineNumber : 436
+Line       :                     'moneda_id' => $producto->moneda_id,
+
+Path       : C:\Users\VENTAS-ELMER\Desktop\ERP-WILLATEC\ERP-WILLATEC\app\Http\Controllers\Api\ProductoController.php
+LineNumber : 447
+Line       :                 'moneda_id' => $producto->moneda_id,
+
+Path       : C:\Users\VENTAS-ELMER\Desktop\ERP-WILLATEC\ERP-WILLATEC\app\Http\Controllers\Api\ProductoExternoController.php
+LineNumber : 85
+Line       :                 'cotizacion:id,numero,titulo,fecha,created_at,user_id,cliente_id,cliente_nombre,moneda_id,estado_cotizacion_id',
+
+Path       : C:\Users\VENTAS-ELMER\Desktop\ERP-WILLATEC\ERP-WILLATEC\app\Http\Controllers\Api\ProductoExternoController.php
+LineNumber : 153
+Line       :             'moneda_id' => ['nullable', 'exists:monedas,id'],
+
+Path       : C:\Users\VENTAS-ELMER\Desktop\ERP-WILLATEC\ERP-WILLATEC\app\Http\Controllers\Api\ProductoExternoController.php
+LineNumber : 161
+Line       :         $monedaId = $validated['moneda_id'] ?? $productoExterno->moneda_id;
+
+Path       : C:\Users\VENTAS-ELMER\Desktop\ERP-WILLATEC\ERP-WILLATEC\app\Http\Controllers\Api\ProductoExternoController.php
+LineNumber : 164
+Line       :         $producto = DB::transaction(function () use ($request, $validated, $productoExterno, $inventarioService, $facturaPath, $monedaId, $skuService): Producto {
+
+Path       : C:\Users\VENTAS-ELMER\Desktop\ERP-WILLATEC\ERP-WILLATEC\app\Http\Controllers\Api\ProductoExternoController.php
+LineNumber : 186
+Line       :                     'moneda_id' => $monedaId,
+
+Path       : C:\Users\VENTAS-ELMER\Desktop\ERP-WILLATEC\ERP-WILLATEC\app\Http\Controllers\Api\ProductoExternoController.php
+LineNumber : 224
+Line       :                 monedaId: $monedaId ? (int) $monedaId : null,
+
+Path       : C:\Users\VENTAS-ELMER\Desktop\ERP-WILLATEC\ERP-WILLATEC\app\Http\Controllers\Api\ProductoExternoController.php
+LineNumber : 298
+Line       :                     monedaId: $ocRecibida->cotizacion?->moneda_id
+
+Path       : C:\Users\VENTAS-ELMER\Desktop\ERP-WILLATEC\ERP-WILLATEC\app\Http\Controllers\Api\ProveedorController.php
+LineNumber : 78
+Line       :             'moneda_credito_id' => 'nullable|integer|exists:monedas,id',
+
+Path       : C:\Users\VENTAS-ELMER\Desktop\ERP-WILLATEC\ERP-WILLATEC\app\Http\Controllers\Api\ProveedorController.php
+LineNumber : 82
+Line       :             unset($validated['dias_credito'], $validated['limite_credito'], $validated['moneda_credito_id']);
+
+Path       : C:\Users\VENTAS-ELMER\Desktop\ERP-WILLATEC\ERP-WILLATEC\app\Http\Controllers\Api\RecepcionCompraController.php
+LineNumber : 65
+Line       :                 unset($item['costo_unitario_provisional'], $item['moneda_id']);
+
+Path       : C:\Users\VENTAS-ELMER\Desktop\ERP-WILLATEC\ERP-WILLATEC\app\Http\Controllers\Api\RequerimientoCompraController.php
+LineNumber : 32
+Line       :                 'items.productoExterno:id,descripcion,codigo,marca,costo_base_referencial,moneda_id',
+
+Path       : C:\Users\VENTAS-ELMER\Desktop\ERP-WILLATEC\ERP-WILLATEC\app\Http\Controllers\Api\RequerimientoCompraController.php
+LineNumber : 34
+Line       :                 'items.cotizacionItem.cotizacion:id,moneda_id',
+
+Path       : C:\Users\VENTAS-ELMER\Desktop\ERP-WILLATEC\ERP-WILLATEC\app\Http\Controllers\Api\RequerimientoCompraController.php
+LineNumber : 135
+Line       :                 'items.cotizacionItem.cotizacion:id,moneda_id',
+
+Path       : C:\Users\VENTAS-ELMER\Desktop\ERP-WILLATEC\ERP-WILLATEC\app\Http\Controllers\Api\RequerimientoCompraController.php
+LineNumber : 137
+Line       :                 'items.productoExterno:id,descripcion,codigo,marca,costo_base_referencial,moneda_id',
+
+Path       : C:\Users\VENTAS-ELMER\Desktop\ERP-WILLATEC\ERP-WILLATEC\app\Http\Requests\StoreCobroRequest.php
+LineNumber : 23
+Line       :             'moneda_id' => ['nullable', 'integer', 'exists:monedas,id'],
+
+Path       : C:\Users\VENTAS-ELMER\Desktop\ERP-WILLATEC\ERP-WILLATEC\app\Http\Requests\StoreCompraRequest.php
+LineNumber : 44
+Line       :             'moneda_id' => [
+
+Path       : C:\Users\VENTAS-ELMER\Desktop\ERP-WILLATEC\ERP-WILLATEC\app\Http\Requests\StoreCompraRequest.php
+LineNumber : 110
+Line       :             'items.*.moneda_id' => [
+
+Path       : C:\Users\VENTAS-ELMER\Desktop\ERP-WILLATEC\ERP-WILLATEC\app\Http\Requests\StoreComprobanteRequest.php
+LineNumber : 46
+Line       :             'moneda_id' => ['nullable', 'integer', 'exists:monedas,id'],
+
+Path       : C:\Users\VENTAS-ELMER\Desktop\ERP-WILLATEC\ERP-WILLATEC\app\Http\Requests\StorePagoRequest.php
+LineNumber : 23
+Line       :             'moneda_id' => ['nullable', 'integer', 'exists:monedas,id'],
+
+Path       : C:\Users\VENTAS-ELMER\Desktop\ERP-WILLATEC\ERP-WILLATEC\app\Http\Requests\StoreProductoRequest.php
+LineNumber : 47
+Line       :             'moneda_id' => ['nullable', 'exists:monedas,id'],
+
+Path       : C:\Users\VENTAS-ELMER\Desktop\ERP-WILLATEC\ERP-WILLATEC\app\Http\Requests\StoreRecepcionCompraRequest.php
+LineNumber : 25
+Line       :             'items.*.moneda_id' => ['nullable', 'integer', 'exists:monedas,id'],
+
+Path       : C:\Users\VENTAS-ELMER\Desktop\ERP-WILLATEC\ERP-WILLATEC\app\Http\Requests\UpdateProductoRequest.php
+LineNumber : 49
+Line       :             'moneda_id' => ['nullable', 'exists:monedas,id'],
+
+Path       : C:\Users\VENTAS-ELMER\Desktop\ERP-WILLATEC\ERP-WILLATEC\app\Models\Cheque.php
+LineNumber : 16
+Line       :         'banco_id', 'numero', 'proveedor_id', 'moneda_id', 'monto', 'fecha_emision',
+
+Path       : C:\Users\VENTAS-ELMER\Desktop\ERP-WILLATEC\ERP-WILLATEC\app\Models\Cheque.php
+LineNumber : 34
+Line       :     public function moneda(): BelongsTo { return $this->belongsTo(Moneda::class); }
+
+Path       : C:\Users\VENTAS-ELMER\Desktop\ERP-WILLATEC\ERP-WILLATEC\app\Models\Cliente.php
+LineNumber : 23
+Line       :         'moneda_id',
+
+Path       : C:\Users\VENTAS-ELMER\Desktop\ERP-WILLATEC\ERP-WILLATEC\app\Models\Cliente.php
+LineNumber : 33
+Line       :         return $this->belongsTo(Moneda::class);
+
+Path       : C:\Users\VENTAS-ELMER\Desktop\ERP-WILLATEC\ERP-WILLATEC\app\Models\Cobro.php
+LineNumber : 24
+Line       :         'moneda_id',
+
+Path       : C:\Users\VENTAS-ELMER\Desktop\ERP-WILLATEC\ERP-WILLATEC\app\Models\Cobro.php
+LineNumber : 53
+Line       :         return $this->belongsTo(Moneda::class);
+
+Path       : C:\Users\VENTAS-ELMER\Desktop\ERP-WILLATEC\ERP-WILLATEC\app\Models\Compra.php
+LineNumber : 37
+Line       :         'moneda_id',
+
+Path       : C:\Users\VENTAS-ELMER\Desktop\ERP-WILLATEC\ERP-WILLATEC\app\Models\Compra.php
+LineNumber : 65
+Line       :         return $this->belongsTo(Moneda::class);
+
+Path       : C:\Users\VENTAS-ELMER\Desktop\ERP-WILLATEC\ERP-WILLATEC\app\Models\CompraItem.php
+LineNumber : 34
+Line       :         'moneda_id',
+
+Path       : C:\Users\VENTAS-ELMER\Desktop\ERP-WILLATEC\ERP-WILLATEC\app\Models\CompraItem.php
+LineNumber : 74
+Line       :         return $this->belongsTo(Moneda::class);
+
+Path       : C:\Users\VENTAS-ELMER\Desktop\ERP-WILLATEC\ERP-WILLATEC\app\Models\Comprobante.php
+LineNumber : 48
+Line       :         'moneda_id',
+
+Path       : C:\Users\VENTAS-ELMER\Desktop\ERP-WILLATEC\ERP-WILLATEC\app\Models\Comprobante.php
+LineNumber : 111
+Line       :         return $this->belongsTo(Moneda::class);
+
+Path       : C:\Users\VENTAS-ELMER\Desktop\ERP-WILLATEC\ERP-WILLATEC\app\Models\Cotizacion.php
+LineNumber : 33
+Line       :         'moneda_id',
+
+Path       : C:\Users\VENTAS-ELMER\Desktop\ERP-WILLATEC\ERP-WILLATEC\app\Models\Cotizacion.php
+LineNumber : 139
+Line       :         return $this->belongsTo(Moneda::class);
+
+Path       : C:\Users\VENTAS-ELMER\Desktop\ERP-WILLATEC\ERP-WILLATEC\app\Models\CuentaPorCobrar.php
+LineNumber : 35
+Line       :         'moneda_id',
+
+Path       : C:\Users\VENTAS-ELMER\Desktop\ERP-WILLATEC\ERP-WILLATEC\app\Models\CuentaPorCobrar.php
+LineNumber : 96
+Line       :         return $this->belongsTo(Moneda::class);
+
+Path       : C:\Users\VENTAS-ELMER\Desktop\ERP-WILLATEC\ERP-WILLATEC\app\Models\CuentaPorPagar.php
+LineNumber : 39
+Line       :         'moneda_id',
+
+Path       : C:\Users\VENTAS-ELMER\Desktop\ERP-WILLATEC\ERP-WILLATEC\app\Models\CuentaPorPagar.php
+LineNumber : 95
+Line       :         return $this->belongsTo(Moneda::class);
+
+Path       : C:\Users\VENTAS-ELMER\Desktop\ERP-WILLATEC\ERP-WILLATEC\app\Models\Hosting.php
+LineNumber : 23
+Line       :         'moneda_id',
+
+Path       : C:\Users\VENTAS-ELMER\Desktop\ERP-WILLATEC\ERP-WILLATEC\app\Models\Hosting.php
+LineNumber : 73
+Line       :         return $this->belongsTo(Moneda::class);
+
+Path       : C:\Users\VENTAS-ELMER\Desktop\ERP-WILLATEC\ERP-WILLATEC\app\Models\InventarioMovimiento.php
+LineNumber : 27
+Line       :         'moneda_id',
+
+Path       : C:\Users\VENTAS-ELMER\Desktop\ERP-WILLATEC\ERP-WILLATEC\app\Models\InventarioMovimiento.php
+LineNumber : 81
+Line       :         'moneda_id',
+
+Path       : C:\Users\VENTAS-ELMER\Desktop\ERP-WILLATEC\ERP-WILLATEC\app\Models\InventarioMovimiento.php
+LineNumber : 132
+Line       :         return $this->belongsTo(Moneda::class);
+
+Path       : C:\Users\VENTAS-ELMER\Desktop\ERP-WILLATEC\ERP-WILLATEC\app\Models\Licencia.php
+LineNumber : 22
+Line       :         'moneda_id',
+
+Path       : C:\Users\VENTAS-ELMER\Desktop\ERP-WILLATEC\ERP-WILLATEC\app\Models\Licencia.php
+LineNumber : 72
+Line       :         return $this->belongsTo(Moneda::class);
+
+Path       : C:\Users\VENTAS-ELMER\Desktop\ERP-WILLATEC\ERP-WILLATEC\app\Models\Pago.php
+LineNumber : 24
+Line       :         'moneda_id',
+
+Path       : C:\Users\VENTAS-ELMER\Desktop\ERP-WILLATEC\ERP-WILLATEC\app\Models\Pago.php
+LineNumber : 58
+Line       :         return $this->belongsTo(Moneda::class);
+
+Path       : C:\Users\VENTAS-ELMER\Desktop\ERP-WILLATEC\ERP-WILLATEC\app\Models\Producto.php
+LineNumber : 32
+Line       :         'moneda_id',
+
+Path       : C:\Users\VENTAS-ELMER\Desktop\ERP-WILLATEC\ERP-WILLATEC\app\Models\Producto.php
+LineNumber : 63
+Line       :         'moneda_id',
+
+Path       : C:\Users\VENTAS-ELMER\Desktop\ERP-WILLATEC\ERP-WILLATEC\app\Models\Producto.php
+LineNumber : 86
+Line       :         return $this->belongsTo(Moneda::class);
+
+Path       : C:\Users\VENTAS-ELMER\Desktop\ERP-WILLATEC\ERP-WILLATEC\app\Models\ProductoExterno.php
+LineNumber : 29
+Line       :         'moneda_id',
+
+Path       : C:\Users\VENTAS-ELMER\Desktop\ERP-WILLATEC\ERP-WILLATEC\app\Models\ProductoExterno.php
+LineNumber : 58
+Line       :         return $this->belongsTo(Moneda::class);
+
+Path       : C:\Users\VENTAS-ELMER\Desktop\ERP-WILLATEC\ERP-WILLATEC\app\Models\ProductoExterno.php
+LineNumber : 117
+Line       :             'moneda_id' => 'integer',
+
+Path       : C:\Users\VENTAS-ELMER\Desktop\ERP-WILLATEC\ERP-WILLATEC\app\Models\ProductoSerie.php
+LineNumber : 38
+Line       :         'moneda_id',
+
+Path       : C:\Users\VENTAS-ELMER\Desktop\ERP-WILLATEC\ERP-WILLATEC\app\Models\ProductoSerie.php
+LineNumber : 60
+Line       :         return $this->belongsTo(Moneda::class);
+
+Path       : C:\Users\VENTAS-ELMER\Desktop\ERP-WILLATEC\ERP-WILLATEC\app\Models\Proveedor.php
+LineNumber : 28
+Line       :         'moneda_credito_id',
+
+Path       : C:\Users\VENTAS-ELMER\Desktop\ERP-WILLATEC\ERP-WILLATEC\app\Models\RecepcionItem.php
+LineNumber : 30
+Line       :         'moneda_id',
+
+Path       : C:\Users\VENTAS-ELMER\Desktop\ERP-WILLATEC\ERP-WILLATEC\app\Models\RecepcionItem.php
+LineNumber : 52
+Line       :         return $this->belongsTo(Moneda::class);
+
+Path       : C:\Users\VENTAS-ELMER\Desktop\ERP-WILLATEC\ERP-WILLATEC\app\Services\CompraService.php
+LineNumber : 66
+Line       :                 'moneda_id' => $data['moneda_id'] ?? null,
+
+Path       : C:\Users\VENTAS-ELMER\Desktop\ERP-WILLATEC\ERP-WILLATEC\app\Services\CompraService.php
+LineNumber : 140
+Line       :                         'moneda_id' => $itemData['moneda_id']
+
+Path       : C:\Users\VENTAS-ELMER\Desktop\ERP-WILLATEC\ERP-WILLATEC\app\Services\CompraService.php
+LineNumber : 141
+Line       :                             ?? $data['moneda_id']
+
+Path       : C:\Users\VENTAS-ELMER\Desktop\ERP-WILLATEC\ERP-WILLATEC\app\Services\CompraService.php
+LineNumber : 160
+Line       :                         'moneda_id' => $itemData['moneda_id']
+
+Path       : C:\Users\VENTAS-ELMER\Desktop\ERP-WILLATEC\ERP-WILLATEC\app\Services\CompraService.php
+LineNumber : 161
+Line       :                             ?? $data['moneda_id']
+
+Path       : C:\Users\VENTAS-ELMER\Desktop\ERP-WILLATEC\ERP-WILLATEC\app\Services\CompraService.php
+LineNumber : 373
+Line       :                 'moneda_id' => $item->moneda_id ?? $compra->moneda_id,
+
+Path       : C:\Users\VENTAS-ELMER\Desktop\ERP-WILLATEC\ERP-WILLATEC\app\Services\CompraService.php
+LineNumber : 401
+Line       :                 'moneda_id' => $compraItem->moneda_id ?? $compra->moneda_id,
+
+Path       : C:\Users\VENTAS-ELMER\Desktop\ERP-WILLATEC\ERP-WILLATEC\app\Services\CompraService.php
+LineNumber : 459
+Line       :             'moneda_id' => $compraItem->moneda_id ?? $compra->moneda_id ?? $externo->moneda_id,
+
+Path       : C:\Users\VENTAS-ELMER\Desktop\ERP-WILLATEC\ERP-WILLATEC\app\Services\ComprobanteService.php
+LineNumber : 21
+Line       :         if (empty($data['moneda_id']) && ($data['tipo_operacion'] ?? null) === Comprobante::TIPO_OPERACION_COMPRA) {
+
+Path       : C:\Users\VENTAS-ELMER\Desktop\ERP-WILLATEC\ERP-WILLATEC\app\Services\ComprobanteService.php
+LineNumber : 22
+Line       :             $data['moneda_id'] = Compra::findOrFail($data['compra_id'])->moneda_id;
+
+Path       : C:\Users\VENTAS-ELMER\Desktop\ERP-WILLATEC\ERP-WILLATEC\app\Services\ComprobanteService.php
+LineNumber : 34
+Line       :                 $data['moneda_id'] ??= $compra->moneda_id;
+
+Path       : C:\Users\VENTAS-ELMER\Desktop\ERP-WILLATEC\ERP-WILLATEC\app\Services\CuentaPorCobrarService.php
+LineNumber : 49
+Line       :                 'moneda_id' => $comprobante->moneda_id,
+
+Path       : C:\Users\VENTAS-ELMER\Desktop\ERP-WILLATEC\ERP-WILLATEC\app\Services\CuentaPorCobrarService.php
+LineNumber : 112
+Line       :                 $monedaCobro = (int) ($data['moneda_id'] ?? $cuenta->moneda_id);
+
+Path       : C:\Users\VENTAS-ELMER\Desktop\ERP-WILLATEC\ERP-WILLATEC\app\Services\CuentaPorCobrarService.php
+LineNumber : 113
+Line       :                 $esOtraMoneda = $monedaCobro !== (int) $cuenta->moneda_id;
+
+Path       : C:\Users\VENTAS-ELMER\Desktop\ERP-WILLATEC\ERP-WILLATEC\app\Services\CuentaPorCobrarService.php
+LineNumber : 131
+Line       :                     'moneda_id' => $data['moneda_id'] ?? $cuenta->moneda_id,
+
+Path       : C:\Users\VENTAS-ELMER\Desktop\ERP-WILLATEC\ERP-WILLATEC\app\Services\CuentaPorPagarService.php
+LineNumber : 35
+Line       :                 'moneda_id' => $compra->moneda_id,
+
+Path       : C:\Users\VENTAS-ELMER\Desktop\ERP-WILLATEC\ERP-WILLATEC\app\Services\CuentaPorPagarService.php
+LineNumber : 70
+Line       :             || (int) $cuenta->moneda_id !== (int) $comprobante->moneda_id) {
+
+Path       : C:\Users\VENTAS-ELMER\Desktop\ERP-WILLATEC\ERP-WILLATEC\app\Services\CuentaPorPagarService.php
+LineNumber : 77
+Line       :             'moneda_id' => $comprobante->moneda_id,
+
+Path       : C:\Users\VENTAS-ELMER\Desktop\ERP-WILLATEC\ERP-WILLATEC\app\Services\CuentaPorPagarService.php
+LineNumber : 142
+Line       :                 'moneda_id' => $comprobante->moneda_id,
+
+Path       : C:\Users\VENTAS-ELMER\Desktop\ERP-WILLATEC\ERP-WILLATEC\app\Services\CuentaPorPagarService.php
+LineNumber : 209
+Line       :                 $monedaPago = (int) ($data['moneda_id'] ?? $cuenta->moneda_id);
+
+Path       : C:\Users\VENTAS-ELMER\Desktop\ERP-WILLATEC\ERP-WILLATEC\app\Services\CuentaPorPagarService.php
+LineNumber : 210
+Line       :                 $esOtraMoneda = $monedaPago !== (int) $cuenta->moneda_id;
+
+Path       : C:\Users\VENTAS-ELMER\Desktop\ERP-WILLATEC\ERP-WILLATEC\app\Services\CuentaPorPagarService.php
+LineNumber : 236
+Line       :                     'moneda_id' => $data['moneda_id'] ?? $cuenta->moneda_id,
+
+Path       : C:\Users\VENTAS-ELMER\Desktop\ERP-WILLATEC\ERP-WILLATEC\app\Services\CuentaPorPagarService.php
+LineNumber : 264
+Line       :                         'moneda_id' => $monedaPago,
+
+Path       : C:\Users\VENTAS-ELMER\Desktop\ERP-WILLATEC\ERP-WILLATEC\app\Services\InventarioService.php
+LineNumber : 32
+Line       :         ?int $monedaId = null
+
+Path       : C:\Users\VENTAS-ELMER\Desktop\ERP-WILLATEC\ERP-WILLATEC\app\Services\InventarioService.php
+LineNumber : 53
+Line       :             monedaId: $monedaId
+
+Path       : C:\Users\VENTAS-ELMER\Desktop\ERP-WILLATEC\ERP-WILLATEC\app\Services\InventarioService.php
+LineNumber : 72
+Line       :         ?int $monedaId = null,
+
+Path       : C:\Users\VENTAS-ELMER\Desktop\ERP-WILLATEC\ERP-WILLATEC\app\Services\InventarioService.php
+LineNumber : 94
+Line       :             monedaId: $monedaId,
+
+Path       : C:\Users\VENTAS-ELMER\Desktop\ERP-WILLATEC\ERP-WILLATEC\app\Services\InventarioService.php
+LineNumber : 114
+Line       :         ?int $monedaId = null
+
+Path       : C:\Users\VENTAS-ELMER\Desktop\ERP-WILLATEC\ERP-WILLATEC\app\Services\InventarioService.php
+LineNumber : 128
+Line       :             monedaId: $monedaId
+
+Path       : C:\Users\VENTAS-ELMER\Desktop\ERP-WILLATEC\ERP-WILLATEC\app\Services\InventarioService.php
+LineNumber : 147
+Line       :         ?int $monedaId = null,
+
+Path       : C:\Users\VENTAS-ELMER\Desktop\ERP-WILLATEC\ERP-WILLATEC\app\Services\InventarioService.php
+LineNumber : 173
+Line       :             monedaId: $monedaId,
+
+Path       : C:\Users\VENTAS-ELMER\Desktop\ERP-WILLATEC\ERP-WILLATEC\app\Services\InventarioService.php
+LineNumber : 203
+Line       :         ?int $monedaId = null,
+
+Path       : C:\Users\VENTAS-ELMER\Desktop\ERP-WILLATEC\ERP-WILLATEC\app\Services\InventarioService.php
+LineNumber : 234
+Line       :             monedaId: $monedaId,
+
+Path       : C:\Users\VENTAS-ELMER\Desktop\ERP-WILLATEC\ERP-WILLATEC\app\Services\InventarioService.php
+LineNumber : 300
+Line       :                 monedaId: $original->moneda_id ? (int) $original->moneda_id : null,
+
+Path       : C:\Users\VENTAS-ELMER\Desktop\ERP-WILLATEC\ERP-WILLATEC\app\Services\InventarioService.php
+LineNumber : 356
+Line       :                 'moneda_id' => $producto->moneda_id,
+
+Path       : C:\Users\VENTAS-ELMER\Desktop\ERP-WILLATEC\ERP-WILLATEC\app\Services\InventarioService.php
+LineNumber : 395
+Line       :         ?int $monedaId = null,
+
+Path       : C:\Users\VENTAS-ELMER\Desktop\ERP-WILLATEC\ERP-WILLATEC\app\Services\InventarioService.php
+LineNumber : 430
+Line       :             $monedaId,
+
+Path       : C:\Users\VENTAS-ELMER\Desktop\ERP-WILLATEC\ERP-WILLATEC\app\Services\InventarioService.php
+LineNumber : 481
+Line       :             $monedaMovimientoId = $monedaId ?? $producto->moneda_id;
+
+Path       : C:\Users\VENTAS-ELMER\Desktop\ERP-WILLATEC\ERP-WILLATEC\app\Services\InventarioService.php
+LineNumber : 503
+Line       :                     $producto->moneda_id = $monedaMovimientoId;
+
+Path       : C:\Users\VENTAS-ELMER\Desktop\ERP-WILLATEC\ERP-WILLATEC\app\Services\InventarioService.php
+LineNumber : 533
+Line       :                     monedaId: $monedaMovimientoId,
+
+Path       : C:\Users\VENTAS-ELMER\Desktop\ERP-WILLATEC\ERP-WILLATEC\app\Services\InventarioService.php
+LineNumber : 577
+Line       :                 'moneda_id' => $monedaMovimientoId,
+
+Path       : C:\Users\VENTAS-ELMER\Desktop\ERP-WILLATEC\ERP-WILLATEC\app\Services\InventarioService.php
+LineNumber : 702
+Line       :         ?int $monedaId,
+
+Path       : C:\Users\VENTAS-ELMER\Desktop\ERP-WILLATEC\ERP-WILLATEC\app\Services\InventarioService.php
+LineNumber : 724
+Line       :                 $monedaId,
+
+Path       : C:\Users\VENTAS-ELMER\Desktop\ERP-WILLATEC\ERP-WILLATEC\app\Services\InventarioService.php
+LineNumber : 739
+Line       :                         'moneda_id' => $monedaId,
+
+Path       : C:\Users\VENTAS-ELMER\Desktop\ERP-WILLATEC\ERP-WILLATEC\app\Services\OcAtencionService.php
+LineNumber : 149
+Line       :             $monedaId = $ocRecibida?->cotizacion?->moneda_id;
+
+Path       : C:\Users\VENTAS-ELMER\Desktop\ERP-WILLATEC\ERP-WILLATEC\app\Services\OcAtencionService.php
+LineNumber : 191
+Line       :                     monedaId: $monedaId,
+
+Path       : C:\Users\VENTAS-ELMER\Desktop\ERP-WILLATEC\ERP-WILLATEC\app\Services\OcAtencionService.php
+LineNumber : 277
+Line       :                 monedaId: $orden->cotizacion?->moneda_id,
+
+Path       : C:\Users\VENTAS-ELMER\Desktop\ERP-WILLATEC\ERP-WILLATEC\app\Services\OrdenCompraService.php
+LineNumber : 125
+Line       :                         monedaId: $cotizacion->moneda_id
+
+Path       : C:\Users\VENTAS-ELMER\Desktop\ERP-WILLATEC\ERP-WILLATEC\app\Services\RecepcionCompraService.php
+LineNumber : 109
+Line       :                     'moneda_id' => $itemData['moneda_id'] ?? $compraItem->moneda_id ?? $compra->moneda_id,
+
+Path       : C:\Users\VENTAS-ELMER\Desktop\ERP-WILLATEC\ERP-WILLATEC\app\Services\RecepcionCompraService.php
+LineNumber : 169
+Line       :             'moneda_id' => $itemData['moneda_id'] ?? $compraItem->moneda_id ?? $compra->moneda_id ?? $externo->moneda_id,
+
+Path       : C:\Users\VENTAS-ELMER\Desktop\ERP-WILLATEC\ERP-WILLATEC\app\Services\RecepcionCompraService.php
+LineNumber : 278
+Line       :                     monedaId: $item->moneda_id,
+
+Path       : C:\Users\VENTAS-ELMER\Desktop\ERP-WILLATEC\ERP-WILLATEC\app\Services\RequerimientoCompraService.php
+LineNumber : 217
+Line       :             'items.cotizacionItem.cotizacion:id,moneda_id',
+
+Path       : C:\Users\VENTAS-ELMER\Desktop\ERP-WILLATEC\ERP-WILLATEC\app\Services\RequerimientoCompraService.php
+LineNumber : 219
+Line       :             'items.productoExterno:id,descripcion,codigo,marca,costo_base_referencial,moneda_id',
+
+Path       : C:\Users\VENTAS-ELMER\Desktop\ERP-WILLATEC\ERP-WILLATEC\app\Services\TipoCambioBcrp.php
+LineNumber : 120
+Line       :         $codigo = \App\Models\Moneda::whereKey($data['moneda_id'] ?? null)->value('codigo');
+
+Path       : C:\Users\VENTAS-ELMER\Desktop\ERP-WILLATEC\ERP-WILLATEC\app\Services\Sunat\SunatXmlService.php
+LineNumber : 45
+Line       :             'moneda_id' => $this->monedaId($data['moneda_codigo'] ?? null),
+
+Path       : C:\Users\VENTAS-ELMER\Desktop\ERP-WILLATEC\ERP-WILLATEC\app\Services\Sunat\SunatXmlService.php
+LineNumber : 71
+Line       :         $moneda = $this->monedaId($original['moneda_codigo']);
+
+Path       : C:\Users\VENTAS-ELMER\Desktop\ERP-WILLATEC\ERP-WILLATEC\app\Services\Sunat\SunatXmlService.php
+LineNumber : 72
+Line       :         if (! $moneda || (int) ($datos['moneda_id'] ?? 0) !== $moneda) {
+
+Path       : C:\Users\VENTAS-ELMER\Desktop\ERP-WILLATEC\ERP-WILLATEC\app\Services\Sunat\SunatXmlService.php
+LineNumber : 73
+Line       :             throw \Illuminate\Validation\ValidationException::withMessages(['moneda_id' => 'La moneda debe coincidir con la del XML.']);
+
+Path       : C:\Users\VENTAS-ELMER\Desktop\ERP-WILLATEC\ERP-WILLATEC\app\Services\Sunat\SunatXmlService.php
+LineNumber : 107
+Line       :     private function monedaId(?string $codigo): ?int
+
+Path       : C:\Users\VENTAS-ELMER\Desktop\ERP-WILLATEC\ERP-WILLATEC\app\Services\Sunat\SunatXmlService.php
+LineNumber : 113
+Line       :         return Moneda::query()
+
+Path       : C:\Users\VENTAS-ELMER\Desktop\ERP-WILLATEC\ERP-WILLATEC\database\seeders\DemostracionLocalSeeder.php
+LineNumber : 67
+Line       :                 'moneda_credito_id' => $pen
+
+Path       : C:\Users\VENTAS-ELMER\Desktop\ERP-WILLATEC\ERP-WILLATEC\database\seeders\DemostracionLocalSeeder.php
+LineNumber : 80
+Line       :                 'moneda_id' => $pen,
+
+Path       : C:\Users\VENTAS-ELMER\Desktop\ERP-WILLATEC\ERP-WILLATEC\database\seeders\DemostracionLocalSeeder.php
+LineNumber : 90
+Line       :                 'moneda_id' => $usd,
+
+Path       : C:\Users\VENTAS-ELMER\Desktop\ERP-WILLATEC\ERP-WILLATEC\database\seeders\DemostracionLocalSeeder.php
+LineNumber : 128
+Line       :                 'moneda_id' => $pen,
+
+Path       : C:\Users\VENTAS-ELMER\Desktop\ERP-WILLATEC\ERP-WILLATEC\database\seeders\DemostracionLocalSeeder.php
+LineNumber : 147
+Line       :                     'moneda_id' => $pen
+
+Path       : C:\Users\VENTAS-ELMER\Desktop\ERP-WILLATEC\ERP-WILLATEC\database\seeders\DemostracionLocalSeeder.php
+LineNumber : 191
+Line       :                     'moneda_id' => $pen
+
+Path       : C:\Users\VENTAS-ELMER\Desktop\ERP-WILLATEC\ERP-WILLATEC\database\seeders\DemostracionLocalSeeder.php
+LineNumber : 193
+Line       :                 $lines[] = ['compra_item_id' => $part->id, 'cantidad' => 2, 'producto_id' => $product->id, 'moneda_id' => $pen];
+
+Path       : C:\Users\VENTAS-ELMER\Desktop\ERP-WILLATEC\ERP-WILLATEC\database\seeders\DemostracionLocalSeeder.php
+LineNumber : 230
+Line       :                     'moneda_id' => $pen,
+
+Path       : C:\Users\VENTAS-ELMER\Desktop\ERP-WILLATEC\ERP-WILLATEC\database\seeders\DemostracionLocalSeeder.php
+LineNumber : 259
+Line       :             $service = ['cliente_id' => $customer, 'empresa' => $client, 'renovacion_programada' => false, 'fecha_inicio' => $today, 'moneda_id' => $usd];
+
+Path       : C:\Users\VENTAS-ELMER\Desktop\ERP-WILLATEC\ERP-WILLATEC\database\seeders\MonedaSeeder.php
+LineNumber : 16
+Line       :         Moneda::updateOrCreate(
+
+Path       : C:\Users\VENTAS-ELMER\Desktop\ERP-WILLATEC\ERP-WILLATEC\database\seeders\MonedaSeeder.php
+LineNumber : 21
+Line       :         Moneda::updateOrCreate(
+
+Path       : C:\Users\VENTAS-ELMER\Desktop\ERP-WILLATEC\ERP-WILLATEC\database\seeders\MonedaSeeder.php
+LineNumber : 26
+Line       :         Moneda::updateOrCreate(
+
+
+

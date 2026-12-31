@@ -86,9 +86,9 @@ class ComprobanteController extends Controller
         }
 
         return response()->json(
-            $query->paginate(
+            [...$query->paginate(
                 min(max((int) $request->input('per_page', 20), 1), 100)
-            )
+            )->toArray(), 'monedas' => \App\Models\Moneda::whereIn('codigo', ['PEN', 'USD'])->get(['id', 'codigo'])]
         );
     }
 
@@ -129,6 +129,7 @@ class ComprobanteController extends Controller
             'igv' => ['required', 'numeric', 'min:0'],
             'total' => ['required', 'numeric', 'min:0'],
             'moneda_id' => ['nullable', 'integer', 'exists:monedas,id'],
+            'tc_manual' => ['nullable', 'numeric', 'gt:0', 'decimal:0,6'],
             'observacion' => ['nullable', 'string', 'max:5000'],
             'detraccion_porcentaje' => ['nullable', 'numeric', 'min:0', 'max:100'],
             'detraccion_monto_original' => ['nullable', 'numeric', 'min:0'],

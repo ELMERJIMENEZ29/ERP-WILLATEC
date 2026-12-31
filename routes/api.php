@@ -1,4 +1,4 @@
-<?php
+﻿<?php
 
 use App\Http\Controllers\Api\AlertaOperativaController;
 use App\Http\Controllers\Api\AuditoriaController;
@@ -196,6 +196,8 @@ Route::middleware(['auth:sanctum', 'token.idle'])->group(function () {
         Route::delete('/videos/{video}', [CapacitacionController::class, 'destroy'])->middleware('permission:capacitacion.eliminar');
     });
 
+    Route::get('/monedas', [CotizacionController::class,'indexMonedas']);
+    Route::get('/tipo-clientes', [ClienteController::class, 'indexTiposClientes']);
     Route::post('/two-factor/enable', [TwoFactorController::class, 'enable']);
     Route::get('/two-factor/qr', [TwoFactorController::class, 'qr']);
     Route::post('/two-factor/confirm', [TwoFactorController::class, 'confirm']);

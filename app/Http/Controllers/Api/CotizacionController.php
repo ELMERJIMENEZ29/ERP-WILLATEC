@@ -86,7 +86,7 @@ class CotizacionController extends Controller
                 'fecha' => now('America/Lima'),
                 'usuario' => 'Sistema',
                 'tipo' => 'cotizacion',
-                'descripcion' => 'Cotizacion '.$cotizacion->numero.' aprobada y lista para descargar desde el detalle de la oportunidad.',
+                'descripcion' => 'Cotizacion ' . $cotizacion->numero . ' aprobada y lista para descargar desde el detalle de la oportunidad.',
             ]);
 
             $users->each->notify(new LicitacionCotizacionListaNotification($licitacion, $cotizacion));
@@ -209,7 +209,7 @@ class CotizacionController extends Controller
         ])
             ->withCount('items')
             ->withCount([
-                'modificaciones as modificaciones_pendientes_count' => fn ($query) => $query
+                'modificaciones as modificaciones_pendientes_count' => fn($query) => $query
                     ->where('estado', CotizacionModificacion::ESTADO_EN_REVISION),
             ]);
 
@@ -259,7 +259,7 @@ class CotizacionController extends Controller
 
         if ($this->shouldHideProfitability($request)) {
             $cotizaciones->getCollection()->each(
-                fn (Cotizacion $cotizacion) => $this->hideCotizacionProfitability($cotizacion)
+                fn(Cotizacion $cotizacion) => $this->hideCotizacionProfitability($cotizacion)
             );
         }
 
@@ -356,7 +356,7 @@ class CotizacionController extends Controller
             'delegado_id' => 'nullable|exists:users,id',
             'delegado_cotizacion_id' => 'nullable|exists:users,id',
             'validez_dias' => 'nullable|integer|min:1|max:365',
-            'forma_pago' => 'nullable|in:'.implode(',', self::FORMAS_PAGO),
+            'forma_pago' => 'nullable|in:' . implode(',', self::FORMAS_PAGO),
             'adelanto' => 'sometimes|boolean',
             'adelanto_porcentaje' => 'nullable|numeric|min:0.01|max:99.99',
             'cuota_mensual' => 'sometimes|boolean',
@@ -381,7 +381,7 @@ class CotizacionController extends Controller
         $cotizacion = Cotizacion::create([
             'numero' => $numero,
             'fecha' => $this->todayBusinessDate(),
-            'titulo' => $request->titulo ?? 'Cotizacion'.$numero,
+            'titulo' => $request->titulo ?? 'Cotizacion' . $numero,
             'tipo_cambio' => 1, // luego lo conectamos a API
             'validez_dias' => $request->integer('validez_dias') ?: 10,
             'forma_pago' => $request->forma_pago ?? 'CRÉDITO 30 DÍAS',
@@ -438,7 +438,7 @@ class CotizacionController extends Controller
             'modo_distribucion' => 'required|string',
             'delegado_id' => 'nullable|exists:users,id',
             'delegado_cotizacion_id' => 'nullable|exists:users,id',
-            'forma_pago' => 'nullable|in:'.implode(',', self::FORMAS_PAGO),
+            'forma_pago' => 'nullable|in:' . implode(',', self::FORMAS_PAGO),
             'adelanto' => 'sometimes|boolean',
             'adelanto_porcentaje' => 'nullable|numeric|min:0.01|max:99.99',
             'cuota_mensual' => 'sometimes|boolean',
@@ -619,7 +619,7 @@ class CotizacionController extends Controller
         $imagePaths = $cotizacion->items
             ->pluck('imagen')
             ->filter()
-            ->map(fn (string $path): ?string => $this->normalizePublicStoragePath($path))
+            ->map(fn(string $path): ?string => $this->normalizePublicStoragePath($path))
             ->filter()
             ->values();
 
@@ -627,7 +627,7 @@ class CotizacionController extends Controller
             $cotizacion->delete();
         });
 
-        $imagePaths->each(fn (string $path) => Storage::disk('public')->delete($path));
+        $imagePaths->each(fn(string $path) => Storage::disk('public')->delete($path));
 
         return response()->json([
             'message' => 'Cotización eliminada correctamente',
@@ -741,18 +741,18 @@ class CotizacionController extends Controller
                 'moneda' => $duplicada->moneda?->codigo,
                 'origen' => 'generada',
                 'creado_por_id' => $request->user()->id,
-                'creado_por' => trim($request->user()->nombres.' '.$request->user()->apellidos),
+                'creado_por' => trim($request->user()->nombres . ' ' . $request->user()->apellidos),
                 'creado_en' => now('America/Lima'),
             ]);
 
             $oportunidad->update([
                 'estado' => 'cotizacion_generada',
-                'modificado_por' => trim($request->user()->nombres.' '.$request->user()->apellidos),
+                'modificado_por' => trim($request->user()->nombres . ' ' . $request->user()->apellidos),
                 'modificado_en' => now('America/Lima'),
             ]);
 
             $oportunidad->historial()->create([
-                'usuario' => trim($request->user()->nombres.' '.$request->user()->apellidos),
+                'usuario' => trim($request->user()->nombres . ' ' . $request->user()->apellidos),
                 'tipo' => 'cotizacion',
                 'descripcion' => "Cotización {$duplicada->numero} duplicada y vinculada a la oportunidad.",
                 'fecha' => now('America/Lima'),
@@ -1030,19 +1030,19 @@ class CotizacionController extends Controller
         $this->ensureCanEditCotizacion($request, $cotizacion);
 
         $itemIds = collect($request->input('item_ids'))
-            ->map(fn ($itemId): int => (int) $itemId)
+            ->map(fn($itemId): int => (int) $itemId)
             ->values();
 
         $existingIds = $cotizacion->items()
             ->whereIn('id', $itemIds)
             ->pluck('id')
-            ->map(fn ($itemId): int => (int) $itemId)
+            ->map(fn($itemId): int => (int) $itemId)
             ->sort()
             ->values();
 
         $expectedIds = $cotizacion->items()
             ->pluck('id')
-            ->map(fn ($itemId): int => (int) $itemId)
+            ->map(fn($itemId): int => (int) $itemId)
             ->sort()
             ->values();
 
@@ -1861,9 +1861,12 @@ class CotizacionController extends Controller
 
     public function indexMonedas(Request $request)
     {
-        $query = Moneda::query();
-
-        return response()->json($query);
+        return response()->json(
+            Moneda::query()
+                ->select('id', 'codigo', 'simbolo')
+                ->orderBy('id')
+                ->get()
+        );
     }
 
     // =========================
@@ -1883,7 +1886,7 @@ class CotizacionController extends Controller
             'delegado_cotizacion_id' => 'nullable|exists:users,id',
             'validez_dias' => 'nullable|integer|min:1|max:365',
             'estado_cotizacion_id' => 'nullable|exists:estado_cotizaciones,id',
-            'forma_pago' => 'nullable|in:'.implode(',', self::FORMAS_PAGO),
+            'forma_pago' => 'nullable|in:' . implode(',', self::FORMAS_PAGO),
             'adelanto' => 'sometimes|boolean',
             'adelanto_porcentaje' => 'nullable|numeric|min:0.01|max:99.99',
             'cuota_mensual' => 'sometimes|boolean',
@@ -1949,7 +1952,7 @@ class CotizacionController extends Controller
             $cotizacion = Cotizacion::create([
                 'numero' => $numero,
                 'fecha' => $this->todayBusinessDate(),
-                'titulo' => $request->titulo ?? 'Cotizacion'.$numero,
+                'titulo' => $request->titulo ?? 'Cotizacion' . $numero,
                 'tipo_cambio' => 1, // luego lo conectamos a API
                 'validez_dias' => $request->integer('validez_dias') ?: 10,
                 'forma_pago' => $request->forma_pago ?? 'CRÉDITO 30 DÍAS',
@@ -2099,7 +2102,7 @@ class CotizacionController extends Controller
             'delegado_cotizacion_id' => 'nullable|exists:users,id',
             'validez_dias' => 'nullable|integer|min:1|max:365',
             'estado_cotizacion_id' => 'nullable|exists:estado_cotizaciones,id',
-            'forma_pago' => 'nullable|in:'.implode(',', self::FORMAS_PAGO),
+            'forma_pago' => 'nullable|in:' . implode(',', self::FORMAS_PAGO),
             'adelanto' => 'sometimes|boolean',
             'adelanto_porcentaje' => 'nullable|numeric|min:0.01|max:99.99',
             'entrega_provincia' => 'sometimes|boolean',
@@ -2406,7 +2409,7 @@ class CotizacionController extends Controller
             'items' => $cotizacion->items
                 ->sortBy('orden')
                 ->values()
-                ->map(fn (CotizacionItem $item): array => [
+                ->map(fn(CotizacionItem $item): array => [
                     ...$item->only([
                         'descripcion',
                         'cantidad',
@@ -2442,7 +2445,7 @@ class CotizacionController extends Controller
                     'proveedores' => $item->proveedores
                         ->sortBy('orden')
                         ->values()
-                        ->map(fn (CotizacionItemProveedor $proveedor): array => $proveedor->only([
+                        ->map(fn(CotizacionItemProveedor $proveedor): array => $proveedor->only([
                             'nombre',
                             'link',
                             'precio',
@@ -2452,7 +2455,7 @@ class CotizacionController extends Controller
                         ->all(),
                     'destinos_entrega' => $item->destinosEntrega
                         ->values()
-                        ->map(fn (CotizacionItemDestino $destino): array => $destino->only([
+                        ->map(fn(CotizacionItemDestino $destino): array => $destino->only([
                             'destino_entrega',
                             'detalle_variante',
                             'cantidad',
@@ -2467,7 +2470,7 @@ class CotizacionController extends Controller
                 ])
                 ->all(),
             'costos' => $cotizacion->costosAdicionales
-                ->map(fn (CotizacionCostosAdicional $costo): array => $costo->only([
+                ->map(fn(CotizacionCostosAdicional $costo): array => $costo->only([
                     'tipo',
                     'descripcion',
                     'imagen_evidencia',
@@ -2563,20 +2566,20 @@ class CotizacionController extends Controller
     private function firmasMonetariasItems(array $items): array
     {
         $firmas = array_map(function (array $item): array {
-            $proveedores = array_map(fn (array $proveedor): array => [
+            $proveedores = array_map(fn(array $proveedor): array => [
                 'nombre' => $this->normalizarTextoFirma($proveedor['nombre'] ?? null),
                 'precio' => $this->normalizarNumeroFirma($proveedor['precio'] ?? null),
             ], $item['proveedores'] ?? []);
 
-            usort($proveedores, fn (array $a, array $b): int => json_encode($a) <=> json_encode($b));
+            usort($proveedores, fn(array $a, array $b): int => json_encode($a) <=> json_encode($b));
 
-            $destinos = array_map(fn (array $destino): array => [
+            $destinos = array_map(fn(array $destino): array => [
                 'destino_entrega' => $this->normalizarTextoFirma($destino['destino_entrega'] ?? null),
                 'cantidad' => $this->normalizarNumeroFirma($destino['cantidad'] ?? null),
                 'margen' => $this->normalizarNumeroFirma($destino['margen'] ?? null),
             ], $item['destinos_entrega'] ?? []);
 
-            usort($destinos, fn (array $a, array $b): int => json_encode($a) <=> json_encode($b));
+            usort($destinos, fn(array $a, array $b): int => json_encode($a) <=> json_encode($b));
 
             return [
                 'cantidad' => $this->normalizarNumeroFirma($item['cantidad'] ?? null),
@@ -2593,7 +2596,7 @@ class CotizacionController extends Controller
             ];
         }, $items);
 
-        usort($firmas, fn (array $a, array $b): int => json_encode($a) <=> json_encode($b));
+        usort($firmas, fn(array $a, array $b): int => json_encode($a) <=> json_encode($b));
 
         return $firmas;
     }
@@ -2604,13 +2607,13 @@ class CotizacionController extends Controller
      */
     private function firmasMonetariasCostos(array $costos): array
     {
-        $firmas = array_map(fn (array $costo): array => [
+        $firmas = array_map(fn(array $costo): array => [
             'tipo' => $this->normalizarTextoFirma($costo['tipo'] ?? null),
             'destino_entrega' => $this->normalizarTextoFirma($costo['destino_entrega'] ?? null),
             'monto' => $this->normalizarNumeroFirma($costo['monto'] ?? null),
         ], $costos);
 
-        usort($firmas, fn (array $a, array $b): int => json_encode($a) <=> json_encode($b));
+        usort($firmas, fn(array $a, array $b): int => json_encode($a) <=> json_encode($b));
 
         return $firmas;
     }
@@ -2649,7 +2652,7 @@ class CotizacionController extends Controller
         if (is_array($value)) {
             ksort($value);
 
-            return array_map(fn (mixed $item): mixed => $this->normalizarValorFirma($item), $value);
+            return array_map(fn(mixed $item): mixed => $this->normalizarValorFirma($item), $value);
         }
 
         if (is_numeric($value)) {
@@ -2800,7 +2803,7 @@ class CotizacionController extends Controller
             'delegado_id' => 'nullable|exists:users,id',
             'delegado_cotizacion_id' => 'nullable|exists:users,id',
             'validez_dias' => 'nullable|integer|min:1|max:365',
-            'forma_pago' => 'nullable|in:'.implode(',', self::FORMAS_PAGO),
+            'forma_pago' => 'nullable|in:' . implode(',', self::FORMAS_PAGO),
             'adelanto' => 'sometimes|boolean',
             'adelanto_porcentaje' => 'nullable|numeric|min:0.01|max:99.99',
             'cuota_mensual' => 'sometimes|boolean',
@@ -2930,14 +2933,14 @@ class CotizacionController extends Controller
             return $fallback;
         }
 
-        $vista = 'pdfs.cotizaciones.'.$formatoPdf;
+        $vista = 'pdfs.cotizaciones.' . $formatoPdf;
         $basePath = realpath(resource_path('views/pdfs/cotizaciones'));
         $viewPath = realpath(resource_path("views/pdfs/cotizaciones/{$formatoPdf}.blade.php"));
 
         if (
             ! $basePath ||
             ! $viewPath ||
-            ! str_starts_with($viewPath, $basePath.DIRECTORY_SEPARATOR) ||
+            ! str_starts_with($viewPath, $basePath . DIRECTORY_SEPARATOR) ||
             ! view()->exists($vista) ||
             trim((string) file_get_contents($viewPath)) === ''
         ) {
@@ -3027,7 +3030,7 @@ class CotizacionController extends Controller
             }
 
             $cantidadItem = (int) ($item['cantidad'] ?? 0);
-            $cantidadDestinos = collect($destinos)->sum(fn ($destino) => (int) ($destino['cantidad'] ?? 0));
+            $cantidadDestinos = collect($destinos)->sum(fn($destino) => (int) ($destino['cantidad'] ?? 0));
 
             if ($cantidadItem !== $cantidadDestinos) {
                 throw ValidationException::withMessages([
@@ -3066,7 +3069,7 @@ class CotizacionController extends Controller
         $catalogo = Proveedor::query()
             ->where('activo', true)
             ->get(['id', 'nombre'])
-            ->mapWithKeys(fn (Proveedor $proveedor): array => [
+            ->mapWithKeys(fn(Proveedor $proveedor): array => [
                 $this->normalizeProveedorKey($proveedor->nombre) => $proveedor,
             ]);
 
@@ -3420,7 +3423,7 @@ class CotizacionController extends Controller
 
                 if ($item->relationLoaded('destinosEntrega')) {
                     $item->destinosEntrega->each(
-                        fn ($destino) => $destino->makeHidden(['ganancia', 'margen'])
+                        fn($destino) => $destino->makeHidden(['ganancia', 'margen'])
                     );
                 }
             });
@@ -3736,7 +3739,7 @@ class CotizacionController extends Controller
 
         return response()->json([
             'path' => $path,
-            'url' => asset('storage/'.$path),
+            'url' => asset('storage/' . $path),
         ]);
     }
 }

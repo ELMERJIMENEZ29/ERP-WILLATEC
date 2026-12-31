@@ -244,8 +244,8 @@ test('estima SUNAT con importes del periodo y conversión USD sin cambiar compro
         ]);
     }
     $resultado = app(\App\Services\EstimacionSunatService::class)->calcular(2026, 12, 3.30);
-    expect($resultado['totales']['venta'])->toEqual(100)
-        ->and($resultado['resultado'])->toEqual(-50)
+    expect($resultado['totales']['venta'])->toEqual(1089)
+        ->and($resultado['resultado'])->toEqual(143.24)
         ->and($resultado['convertidos'])->toBe(1)
         ->and((float) Comprobante::query()->where('numero', '0')->value('total'))->toBe(330.0);
 });
@@ -388,4 +388,64 @@ test('registra importes obtenidos de un XML y respeta los límites del periodo',
     if ($ruta = getenv('ERP_REPORTE_PRUEBA_JSON')) {
         file_put_contents($ruta, json_encode($json, JSON_THROW_ON_ERROR));
     }
+});
+
+test('SUNAT congela el cierre de la carga y el total convertido por factura', function () {
+    $base = crearBaseComprobanteFase6();
+    $usd = Moneda::firstOrCreate(['codigo' => 'USD'], ['simbolo' => '$']);
+    $api = app(\App\Services\EstimacionSunatService::class);
+    $http = \Illuminate\Support\Facades\Http::class;
+    $http::preventStrayRequests();
+    $http::fake(['https://estadisticas.bcrp.gob.pe/*' => $http::response([
+        'config' => ['series' => array_map(fn ($lado) => [
+            'name' => 'Tipo de cambio - TC Sistema bancario SBS (S/ por US$) - '.$lado, 'dec' => '3',
+        ], ['Compra', 'Venta'])],
+        'periods' => [
+            ['name' => '27.Nov.26', 'values' => ['3.455', '3.465']],
+            ['name' => '26.Nov.26', 'values' => ['3.462', '3.473']],
+        ],
+    ])]);
+    \Carbon\CarbonImmutable::setTestNow('2026-11-30 12:00:00');
+    try {
+        Sanctum::actingAs($base['contabilidad']);
+        $datos = ['tipo_operacion' => 'gasto', 'categoria_gasto' => 'servicios',
+            'tipo_comprobante' => '01', 'serie' => 'F935', 'numero' => '7',
+            'fecha_emision' => '2026-11-10', 'vencimiento_pendiente' => true,
+            'moneda_id' => $usd->id, 'subtotal' => 100, 'igv' => 18, 'total' => 118];
+        $doc = $this->postJson('/api/contabilidad/comprobantes/manual', $datos)
+            ->assertCreated()->assertJsonPath('conversion_pen.fecha_registro', '2026-11-30')
+            ->assertJsonPath('conversion_pen.fecha', '2026-11-27')
+            ->assertJsonPath('conversion_pen.venta', '3.465')
+            ->assertJsonPath('conversion_pen.total_pen', '408.87')->json();
+        $this->postJson('/api/contabilidad/comprobantes/manual', ['numero' => '8', 'tc_manual' => '3.500'] + $datos)
+            ->assertCreated()->assertJsonPath('conversion_pen.total_pen', '413.00');
+        \Carbon\CarbonImmutable::setTestNow('2026-12-15 12:00:00');
+        $reporte = $api->calcular(2026, 11, '9.0');
+        expect($reporte['totales']['gasto'])->toEqual(821.87)
+            ->and($reporte['historicos'])->toBe(0)
+            ->and($reporte['resultado'])->toEqual(-125.37)
+            ->and(Comprobante::find($doc['id'])->total)->toBe('118.00');
+        $http::assertSentCount(1);
+    } finally {
+        \Carbon\CarbonImmutable::setTestNow();
+    }
+});
+
+test('SUNAT permite continuar manualmente si falla el servicio de cambio', function () {
+    $base = crearBaseComprobanteFase6();
+    $usd = Moneda::firstOrCreate(['codigo' => 'USD'], ['simbolo' => '$']);
+    $reporte = app(\App\Services\EstimacionSunatService::class);
+    \Illuminate\Support\Facades\Http::preventStrayRequests();
+    \Illuminate\Support\Facades\Http::fake(['https://estadisticas.bcrp.gob.pe/*' => \Illuminate\Support\Facades\Http::response('sin servicio', 503)]);
+    expect(fn () => app(\App\Services\TipoCambioBcrp::class)->alRegistrar(['moneda_id' => $usd->id, 'total' => 10]))
+        ->toThrow(\Illuminate\Validation\ValidationException::class);
+    $doc = Comprobante::create(['tipo_operacion' => 'gasto', 'tipo_comprobante' => 'factura',
+        'serie' => 'F901', 'numero' => '800', 'total' => '10.00', 'fecha_emision' => '2024-02-29',
+        'moneda_id' => $usd->id, 'estado' => Comprobante::ESTADO_REGISTRADO]);
+    expect(fn () => $reporte->calcular(2024, 2))->toThrow(\Illuminate\Validation\ValidationException::class);
+    $manual = $reporte->calcular(2024, 2, '3.465');
+    expect($manual['grupos']['gasto'][0]['tc']['fuente'])->toBe('Manual histórico')
+        ->and($manual['resultado'])->toEqual(-5.29)
+        ->and($doc->fresh()->total)->toBe('10.00');
+    \Illuminate\Support\Facades\Http::assertSentCount(1);
 });

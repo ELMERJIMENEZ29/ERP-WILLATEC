@@ -17,6 +17,16 @@ class ComprobanteService
 
     public function crear(array $data, ?int $userId = null): Comprobante
     {
+        // Consultar antes de abrir la transacción para no retener bloqueos durante la petición.
+        if (empty($data['moneda_id']) && ($data['tipo_operacion'] ?? null) === Comprobante::TIPO_OPERACION_COMPRA) {
+            $data['moneda_id'] = Compra::findOrFail($data['compra_id'])->moneda_id;
+        }
+        $conversion = app(TipoCambioBcrp::class)->alRegistrar($data);
+        if ($conversion !== null) {
+            $data['conversion_pen'] = $conversion;
+        }
+        unset($data['tc_manual']);
+
         return DB::transaction(function () use ($data, $userId) {
             if (($data['tipo_operacion'] ?? null) === Comprobante::TIPO_OPERACION_COMPRA) {
                 $compra = Compra::query()->with('proveedor')->findOrFail($data['compra_id']);

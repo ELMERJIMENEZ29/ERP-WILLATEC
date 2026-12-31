@@ -3,15 +3,16 @@
 namespace App\Services;
 
 use App\Models\Comprobante;
+use Brick\Math\BigDecimal;
+use Brick\Math\RoundingMode;
 use Illuminate\Validation\ValidationException;
 
-class EstimacionSunatService
+final class EstimacionSunatService
 {
-    public function calcular(int $anio, ?int $mes, float $tipoCambio): array
+    public function calcular(int $anio, ?int $mes, ?string $tipoCambio = null): array
     {
         $grupos = ['venta' => [], 'compra' => [], 'gasto' => []];
-        $totales = ['venta' => 0, 'compra' => 0, 'gasto' => 0];
-        $convertidos = 0;
+        $totales = array_fill_keys(array_keys($grupos), 0);
         $consulta = Comprobante::query()->with(['moneda', 'notasCredito'])
             ->whereYear('fecha_emision', $anio)->whereIn('tipo_operacion', array_keys($grupos))
             ->where('estado', '!=', Comprobante::ESTADO_ANULADO);
@@ -19,31 +20,67 @@ class EstimacionSunatService
             $consulta->whereMonth('fecha_emision', $mes);
         }
 
-        foreach ($consulta->orderBy('fecha_emision')->orderBy('id')->get() as $comprobante) {
-            $moneda = $comprobante->moneda?->codigo;
-            if (! in_array($moneda, ['PEN', 'USD'], true)) {
-                throw ValidationException::withMessages(['moneda' => "Revisa la moneda del comprobante {$comprobante->serie}-{$comprobante->numero}."]);
+        $docs = $consulta->orderBy('fecha_emision')->orderBy('id')->get();
+        $fechasUsd = [];
+        foreach ($docs as $doc) {
+            if (! in_array($doc->moneda?->codigo, ['PEN', 'USD'], true)) {
+                throw ValidationException::withMessages(['moneda' => "Revisa la moneda de {$doc->serie}-{$doc->numero}."]);
             }
-            $original = round((float) $comprobante->total, 2);
-            $credito = round((float) $comprobante->notasCredito->sum('monto'), 2);
-            $neto = round($original - $credito, 2);
-            $centavos = (int) round(100 * ($moneda === 'USD' ? $neto / $tipoCambio : $neto));
-            $convertidos += (int) ($moneda === 'USD');
-            $tipo = $comprobante->tipo_operacion;
+            if ($doc->moneda->codigo === 'USD') {
+                $fechasUsd[$doc->id] = $doc->conversion_pen['fecha_registro'] ?? $doc->created_at?->timezone('America/Lima')->toDateString();
+            }
+        }
+        $historicos = 0;
+        foreach ($docs as $doc) {
+            $moneda = $doc->moneda->codigo;
+            $fecha = $doc->fecha_emision->toDateString();
+            $aplicable = $fechasUsd[$doc->id] ?? $fecha;
+            $tc = null;
+            if ($moneda === 'USD') {
+                $tc = $doc->conversion_pen;
+                if (! $tc) {
+                    if ($tipoCambio === null) {
+                        throw ValidationException::withMessages(['tipo_cambio' => "El comprobante histórico {$doc->serie}-{$doc->numero} no tiene TC guardado. Ingresa un TC manual para los históricos."]);
+                    }
+                    $historicos++;
+                    $tc = ['fuente' => 'Manual histórico', 'fecha' => null, 'compra' => null, 'venta' => $tipoCambio];
+                }
+            }
+            $original = BigDecimal::of($doc->total);
+            $credito = BigDecimal::zero();
+            foreach ($doc->notasCredito as $nota) {
+                $credito = $credito->plus($nota->monto);
+            }
+            $soles = $doc->conversion_pen && $moneda === 'USD'
+                ? BigDecimal::of($doc->conversion_pen['total_pen'])
+                : $original->multipliedBy($tc['venta'] ?? '1')->toScale(2, RoundingMode::HALF_UP);
+            $notaPen = $credito->multipliedBy($tc['venta'] ?? '1')->toScale(2, RoundingMode::HALF_UP);
+            $centavos = $soles->minus($notaPen)->multipliedBy(100)->toInt();
+            $tipo = $doc->tipo_operacion;
             $totales[$tipo] += $centavos;
             $grupos[$tipo][] = [
-                'tipo' => $comprobante->tipo_comprobante, 'numero' => "{$comprobante->serie}-{$comprobante->numero}",
-                'tercero' => $tipo === 'venta' ? $comprobante->receptor_nombre : $comprobante->emisor_nombre,
-                'fecha' => $comprobante->fecha_emision?->toDateString(), 'moneda' => $moneda,
-                'original' => $original, 'credito' => $credito, 'pen' => $centavos / 100,
+                'id' => $doc->id, 'tipo' => $doc->tipo_comprobante, 'numero' => "{$doc->serie}-{$doc->numero}",
+                'tercero' => $tipo === 'venta' ? $doc->receptor_nombre : $doc->emisor_nombre,
+                'fecha' => $fecha, 'fecha_registro' => $aplicable, 'moneda' => $moneda,
+                'original' => $original->toFloat(), 'credito' => $credito->toFloat(), 'pen' => $centavos / 100,
+                'tc' => $tc,
             ];
         }
 
+        $egresos = $totales['compra'] + $totales['gasto'];
+        $igv = static fn (int $centavos) => BigDecimal::of($centavos)->multipliedBy(18)
+            ->dividedBy(118, 0, RoundingMode::HALF_UP)->toInt();
+        $ventasIgv = $igv($totales['venta']);
+        $egresosIgv = $igv($egresos);
+
         return [
+            'historicos' => $historicos,
             'grupos' => $grupos, 'totales' => array_map(fn ($valor) => $valor / 100, $totales),
-            'resultado' => ($totales['venta'] - $totales['compra'] - $totales['gasto']) / 100,
-            'egresos' => ($totales['compra'] + $totales['gasto']) / 100,
-            'convertidos' => $convertidos, 'tipo_cambio' => $tipoCambio, 'anio' => $anio, 'mes' => $mes,
+            'resultado' => ($ventasIgv - $egresosIgv) / 100, 'egresos' => $egresos / 100,
+            'igv_ventas' => $ventasIgv / 100, 'igv_egresos' => $egresosIgv / 100,
+            'ventas_sin_igv' => ($totales['venta'] - $ventasIgv) / 100,
+            'egresos_sin_igv' => ($egresos - $egresosIgv) / 100,
+            'convertidos' => count($fechasUsd), 'tipo_cambio' => $historicos ? $tipoCambio : null, 'anio' => $anio, 'mes' => $mes,
         ];
     }
 }
