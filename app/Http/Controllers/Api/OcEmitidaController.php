@@ -137,7 +137,7 @@ class OcEmitidaController extends Controller
             'cotizacion_id' => 'required|exists:cotizaciones,id',
             'proveedor' => 'required|string|max:255',
             'proveedor_id' => 'nullable|integer|exists:proveedores,id',
-            'moneda' => 'nullable|string|max:10',
+            'moneda' => 'nullable|string|max:10|exists:monedas,codigo',
             'fecha_emision' => 'nullable|date',
             'observaciones' => 'nullable|string',
             'mostrar_referencia_cotizacion' => 'sometimes|boolean',
@@ -194,7 +194,7 @@ class OcEmitidaController extends Controller
             'cotizacion_id' => 'required|exists:cotizaciones,id',
             'proveedor' => 'required|string|max:255',
             'proveedor_id' => 'nullable|integer|exists:proveedores,id',
-            'moneda' => 'nullable|string|max:10',
+            'moneda' => 'nullable|string|max:10|exists:monedas,codigo',
             'fecha_emision' => 'nullable|date',
             'observaciones' => 'nullable|string',
             'mostrar_referencia_cotizacion' => 'sometimes|boolean',
@@ -456,7 +456,7 @@ class OcEmitidaController extends Controller
             'mostrar_referencia_cotizacion' => array_key_exists('mostrar_referencia_cotizacion', $validated)
                 ? (bool) $validated['mostrar_referencia_cotizacion']
                 : ($ocEmitida->mostrar_referencia_cotizacion ?? true),
-            'moneda' => strtoupper((string) ($validated['moneda'] ?? $cotizacion->moneda?->codigo ?? 'PEN')),
+            'moneda' => strtoupper((string) ($validated['moneda'] ?? $ocEmitida->moneda ?? $cotizacion->moneda?->codigo ?? 'PEN')),
             'subtotal' => round($subtotal, 2),
             'igv' => $igv,
             'total' => $total,

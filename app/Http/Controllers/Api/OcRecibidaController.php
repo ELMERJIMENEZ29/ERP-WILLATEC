@@ -30,7 +30,7 @@ class OcRecibidaController extends Controller
 {
     public function preview(Cotizacion $cotizacion)
     {
-        $cotizacion->load(['cliente', 'estadoCotizacion', 'items.proveedores']);
+        $cotizacion->load(['cliente', 'estadoCotizacion', 'items.proveedores','moneda']);
         $cantidadesRegistradas = $this->cantidadesRegistradasPorItem($cotizacion);
 
         return response()->json([
@@ -42,6 +42,8 @@ class OcRecibidaController extends Controller
                 'fecha_recepcion' => now()->toDateString(),
                 'estado_cotizacion_id' => $cotizacion->estado_cotizacion_id,
                 'estado_nombre' => $cotizacion->estadoCotizacion?->nombre,
+                'moneda_id' => $cotizacion->moneda_id,
+                'moneda' => $cotizacion->moneda?->codigo,
             ],
             'items' => $cotizacion->items
                 ->map(function ($item) use ($cantidadesRegistradas): array {
@@ -80,6 +82,7 @@ class OcRecibidaController extends Controller
         $query = OcRecibida::query()
             ->with([
                 'cotizacion:id,numero,titulo',
+                'cotizacion.moneda:id,codigo,simbolo',
                 'cliente:id,nombre,ruc',
                 'usuario:id,nombres,apellidos,email',
                 'documentosAdicionales',
@@ -135,6 +138,7 @@ class OcRecibidaController extends Controller
                 'items.cotizacionItem.proveedores',
                 'documentosAdicionales',
                 'cotizacion',
+                'cotizacion.moneda:id,codigo,simbolo',
                 'cliente',
                 'requerimientosCompra:id,oc_recibida_id,estado,numero',
                 'requerimientosCompra.items:id,requerimiento_compra_id,oc_recibida_item_id',
@@ -261,7 +265,7 @@ class OcRecibidaController extends Controller
             $this->actualizarEstadoOc($ocRecibida);
             $this->actualizarEstadoCotizacion($cotizacion, $ocRecibida);
 
-            return $ocRecibida->refresh()->load(['items', 'cotizacion.estadoCotizacion']);
+            return $ocRecibida->refresh()->load(['items', 'cotizacion.estadoCotizacion','cotizacion.moneda:id,codigo,simbolo']);
         });
 
         $requerimientoAutomatico = $this->generarRequerimientoCompraAutomatico($ocRecibida, $request);

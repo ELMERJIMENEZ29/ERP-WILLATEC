@@ -938,9 +938,14 @@ $orderAngleSvg = 'data:image/svg+xml;base64,' . base64_encode('
     ?? data_get($ocEmitida, 'moneda.codigo')
     ?? 'PEN';
 
-    $currencySymbol = in_array(strtoupper($currencyCode), ['USD', 'DOLAR', 'DÓLAR'])
-    ? '$'
-    : 'S/';
+    $currencySymbol = match (
+        strtoupper(trim((string) $currencyCode))
+    ) {
+        'USD', 'DOLAR', 'DÓLAR', 'DOLARES', 'DÓLARES' => '$',
+        'PEN', 'SOLES', 'S/', 'S/.' => 'S/',
+        'EUR', 'EURO', 'EUROS' => '€',
+        default => (string) $currencyCode,
+    };
 
     /*
     * Modalidad de pago

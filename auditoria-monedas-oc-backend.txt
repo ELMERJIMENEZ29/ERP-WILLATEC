@@ -1,0 +1,391 @@
+﻿
+  app\Http\Controllers\Api\OcEmitidaController.php:105:        $summary = [
+  app\Http\Controllers\Api\OcEmitidaController.php:106:            'total' => (clone $summaryQuery)->count(),
+> app\Http\Controllers\Api\OcEmitidaController.php:107:            'documentos_pendientes' => (clone $summaryQuery)
+  app\Http\Controllers\Api\OcEmitidaController.php:108:                ->where(function ($documentQuery): void {
+  app\Http\Controllers\Api\OcEmitidaController.php:109:                    $documentQuery
+  app\Http\Controllers\Api\OcEmitidaController.php:110:                        ->whereNull('factura_path')
+  app\Http\Controllers\Api\OcEmitidaController.php:111:                        ->orWhereNull('comprobante_pago_path');
+  app\Http\Controllers\Api\OcEmitidaController.php:457:                ? (bool) $validated['mostrar_referencia_cotizacion']
+  app\Http\Controllers\Api\OcEmitidaController.php:458:                : ($ocEmitida->mostrar_referencia_cotizacion ?? true),
+> app\Http\Controllers\Api\OcEmitidaController.php:459:            'moneda' => strtoupper((string) ($validated['moneda'] ?? $cotizacion->moneda?->codigo ?? 'PEN')),
+  app\Http\Controllers\Api\OcEmitidaController.php:460:            'subtotal' => round($subtotal, 2),
+  app\Http\Controllers\Api\OcEmitidaController.php:461:            'igv' => $igv,
+  app\Http\Controllers\Api\OcEmitidaController.php:462:            'total' => $total,
+  app\Http\Controllers\Api\OcEmitidaController.php:463:            'cliente_nombre' => $cotizacion->cliente_nombre,
+  app\Http\Controllers\Api\OcRecibidaController.php:48:                    $cantidadCotizada = (int) $item->cantidad;
+  app\Http\Controllers\Api\OcRecibidaController.php:49:                    $cantidadRegistrada = (int) ($cantidadesRegistradas->get((int) $item->id, 0));
+> app\Http\Controllers\Api\OcRecibidaController.php:50:                    $cantidadPendiente = max(0, $cantidadCotizada - $cantidadRegistrada);
+  app\Http\Controllers\Api\OcRecibidaController.php:51:
+  app\Http\Controllers\Api\OcRecibidaController.php:52:                    return [
+  app\Http\Controllers\Api\OcRecibidaController.php:53:                        'cotizacion_item_id' => $item->id,
+  app\Http\Controllers\Api\OcRecibidaController.php:54:                        'descripcion' => $item->descripcion,
+  app\Http\Controllers\Api\OcRecibidaController.php:58:                        'cantidad_cotizada' => $cantidadCotizada,
+  app\Http\Controllers\Api\OcRecibidaController.php:59:                        'cantidad_registrada_oc' => $cantidadRegistrada,
+> app\Http\Controllers\Api\OcRecibidaController.php:60:                        'cantidad_pendiente' => $cantidadPendiente,
+> app\Http\Controllers\Api\OcRecibidaController.php:61:                        'cantidad_recibida' => $cantidadPendiente,
+> app\Http\Controllers\Api\OcRecibidaController.php:62:                        'seleccionado' => $cantidadPendiente > 0,
+  app\Http\Controllers\Api\OcRecibidaController.php:63:                        'proveedores' => $item->proveedores,
+  app\Http\Controllers\Api\OcRecibidaController.php:64:                    ];
+  app\Http\Controllers\Api\OcRecibidaController.php:65:                })
+> app\Http\Controllers\Api\OcRecibidaController.php:66:                ->filter(fn (array $item): bool => (int) $item['cantidad_pendiente'] > 0)
+  app\Http\Controllers\Api\OcRecibidaController.php:67:                ->values(),
+  app\Http\Controllers\Api\OcRecibidaController.php:68:        ]);
+  app\Http\Controllers\Api\OcRecibidaController.php:69:    }
+  app\Http\Controllers\Api\OcRecibidaController.php:70:
+  app\Http\Controllers\Api\OcRecibidaController.php:73:        $request->validate([
+  app\Http\Controllers\Api\OcRecibidaController.php:74:            'search' => 'nullable|string|max:255',
+> app\Http\Controllers\Api\OcRecibidaController.php:75:            'estado' => 'nullable|in:pendiente,en_proceso,por_entrega,atendido,cancelado',
+  app\Http\Controllers\Api\OcRecibidaController.php:76:            'user_id' => 'nullable|integer|exists:users,id',
+  app\Http\Controllers\Api\OcRecibidaController.php:77:            'per_page' => 'nullable|integer|min:1|max:100',
+  app\Http\Controllers\Api\OcRecibidaController.php:78:        ]);
+  app\Http\Controllers\Api\OcRecibidaController.php:79:
+  app\Http\Controllers\Api\OcRecibidaController.php:111:        $summary = [
+  app\Http\Controllers\Api\OcRecibidaController.php:112:            'total' => (clone $summaryQuery)->count(),
+> app\Http\Controllers\Api\OcRecibidaController.php:113:            'documentos_pendientes' => (clone $summaryQuery)
+  app\Http\Controllers\Api\OcRecibidaController.php:114:                ->where(function ($documentQuery): void {
+  app\Http\Controllers\Api\OcRecibidaController.php:115:                    $documentQuery
+  app\Http\Controllers\Api\OcRecibidaController.php:116:                        ->whereNull('orden_compra_cliente_path')
+  app\Http\Controllers\Api\OcRecibidaController.php:117:                        ->orWhereNull('guia_emision_path')
+  app\Http\Controllers\Api\OcRecibidaController.php:202:            $ocRecibida->fill([
+  app\Http\Controllers\Api\OcRecibidaController.php:203:                'fecha_recepcion' => $validated['fecha_recepcion'] ?? now()->toDateString(),
+> app\Http\Controllers\Api\OcRecibidaController.php:204:                'estado' => OcRecibida::ESTADO_PENDIENTE,
+  app\Http\Controllers\Api\OcRecibidaController.php:205:                'observaciones' => $validated['observaciones'] ?? null,
+  app\Http\Controllers\Api\OcRecibidaController.php:206:                'factura_numero' => $validated['factura_numero'] ?? $ocRecibida->factura_numero,
+  app\Http\Controllers\Api\OcRecibidaController.php:207:                'cliente_nombre' => $cotizacion->cliente_nombre,
+  app\Http\Controllers\Api\OcRecibidaController.php:208:                'cliente_ruc' => $cotizacion->cliente_ruc,
+  app\Http\Controllers\Api\OcRecibidaController.php:373:            'documentos_completos' => $ocRecibida->documentos_completos,
+  app\Http\Controllers\Api\OcRecibidaController.php:374:            'faltantes' => $ocRecibida->documentos_faltantes,
+> app\Http\Controllers\Api\OcRecibidaController.php:375:            'items_pendientes_entrega' => $ocRecibida->items
+  app\Http\Controllers\Api\OcRecibidaController.php:376:                ->where('seleccionado', true)
+  app\Http\Controllers\Api\OcRecibidaController.php:377:                ->where('entregado', false)
+  app\Http\Controllers\Api\OcRecibidaController.php:378:                ->pluck('id')
+  app\Http\Controllers\Api\OcRecibidaController.php:379:                ->values(),
+  app\Http\Controllers\Api\OcRecibidaController.php:482:
+  app\Http\Controllers\Api\OcRecibidaController.php:483:            $inventarioService = app(InventarioService::class);
+> app\Http\Controllers\Api\OcRecibidaController.php:484:            $monedaId = $ocRecibida->cotizacion?->moneda_id;
+  app\Http\Controllers\Api\OcRecibidaController.php:485:
+  app\Http\Controllers\Api\OcRecibidaController.php:486:            foreach ($ocRecibida->items->where('seleccionado', true) as $item) {
+  app\Http\Controllers\Api\OcRecibidaController.php:487:                $productoId = $item->productoInventarioId();
+  app\Http\Controllers\Api\OcRecibidaController.php:488:
+  app\Http\Controllers\Api\OcRecibidaController.php:679:
+  app\Http\Controllers\Api\OcRecibidaController.php:680:        if ($items->isEmpty() || $items->where('comprado', true)->isEmpty()) {
+> app\Http\Controllers\Api\OcRecibidaController.php:681:            $estado = OcRecibida::ESTADO_PENDIENTE;
+  app\Http\Controllers\Api\OcRecibidaController.php:682:        } elseif ($items->where('comprado', false)->isNotEmpty()) {
+  app\Http\Controllers\Api\OcRecibidaController.php:683:            $estado = OcRecibida::ESTADO_EN_PROCESO;
+  app\Http\Controllers\Api\OcRecibidaController.php:684:        } elseif ($items->where('entregado', false)->isNotEmpty()) {
+  app\Http\Controllers\Api\OcRecibidaController.php:685:            $estado = OcRecibida::ESTADO_POR_ENTREGA;
+  app\Http\Controllers\Api\OcRecibidaController.php:699:        $inventarioService = app(InventarioService::class);
+  app\Http\Controllers\Api\OcRecibidaController.php:700:        $ocRecibida->loadMissing(['cotizacion', 'items.cotizacionItem']);
+> app\Http\Controllers\Api\OcRecibidaController.php:701:        $monedaId = $ocRecibida->cotizacion?->moneda_id;
+  app\Http\Controllers\Api\OcRecibidaController.php:702:
+  app\Http\Controllers\Api\OcRecibidaController.php:703:        foreach ($ocRecibida->items->where('seleccionado', true) as $item) {
+  app\Http\Controllers\Api\OcRecibidaController.php:704:            $productoId = $item->productoInventarioId();
+  app\Http\Controllers\Api\OcRecibidaController.php:705:            $idempotencyKey = "oc-recibida:{$ocRecibida->id}:reserva:cotizacion-item:{$item->cotizacion_item_id}";
+  app\Http\Controllers\Api\OcRecibidaController.php:764:        $payload = ['estado' => $estadoLegacy];
+  app\Http\Controllers\Api\OcRecibidaController.php:765:
+> app\Http\Controllers\Api\OcRecibidaController.php:766:        if (! $this->ocRecibidaTieneEstadosIndependientes()) {
+  app\Http\Controllers\Api\OcRecibidaController.php:767:            return $payload;
+  app\Http\Controllers\Api\OcRecibidaController.php:768:        }
+  app\Http\Controllers\Api\OcRecibidaController.php:769:
+  app\Http\Controllers\Api\OcRecibidaController.php:770:        $documentosFaltantes = $ocRecibida->documentosFaltantes();
+  app\Http\Controllers\Api\OcRecibidaController.php:784:            $itemsSeleccionados->where('entregado', true)->isNotEmpty() => OcRecibida::ESTADO_LOGISTICO_PARCIAL,
+  app\Http\Controllers\Api\OcRecibidaController.php:785:            $todosCubiertos => OcRecibida::ESTADO_LOGISTICO_PREPARANDO,
+> app\Http\Controllers\Api\OcRecibidaController.php:786:            default => OcRecibida::ESTADO_LOGISTICO_PENDIENTE,
+  app\Http\Controllers\Api\OcRecibidaController.php:787:        };
+  app\Http\Controllers\Api\OcRecibidaController.php:788:
+  app\Http\Controllers\Api\OcRecibidaController.php:789:        $payload['estado_documental'] = $documentosFaltantes === []
+  app\Http\Controllers\Api\OcRecibidaController.php:790:            ? OcRecibida::ESTADO_DOCUMENTAL_COMPLETO
+  app\Http\Controllers\Api\OcRecibidaController.php:791:            : (count($documentosFaltantes) === 3
+> app\Http\Controllers\Api\OcRecibidaController.php:792:                ? OcRecibida::ESTADO_DOCUMENTAL_PENDIENTE
+  app\Http\Controllers\Api\OcRecibidaController.php:793:                : OcRecibida::ESTADO_DOCUMENTAL_INCOMPLETO);
+  app\Http\Controllers\Api\OcRecibidaController.php:794:
+> app\Http\Controllers\Api\OcRecibidaController.php:795:        $payload['estado_financiero'] = $ocRecibida->estado_financiero ?: OcRecibida::ESTADO_FINANCIERO_PENDIENTE;
+  app\Http\Controllers\Api\OcRecibidaController.php:796:
+  app\Http\Controllers\Api\OcRecibidaController.php:797:        return $payload;
+  app\Http\Controllers\Api\OcRecibidaController.php:798:    }
+  app\Http\Controllers\Api\OcRecibidaController.php:799:
+> app\Http\Controllers\Api\OcRecibidaController.php:800:    private function ocRecibidaTieneEstadosIndependientes(): bool
+  app\Http\Controllers\Api\OcRecibidaController.php:801:    {
+  app\Http\Controllers\Api\OcRecibidaController.php:802:        static $hasColumns = null;
+  app\Http\Controllers\Api\OcRecibidaController.php:803:
+  app\Http\Controllers\Api\OcRecibidaController.php:804:        if ($hasColumns !== null) {
+  app\Http\Controllers\Api\OcRecibidaController.php:823:        $inventarioService = app(InventarioService::class);
+  app\Http\Controllers\Api\OcRecibidaController.php:824:        $ocRecibida->loadMissing('cotizacion');
+> app\Http\Controllers\Api\OcRecibidaController.php:825:        $monedaId = $ocRecibida->cotizacion?->moneda_id;
+  app\Http\Controllers\Api\OcRecibidaController.php:826:        $itemsPayloadById = collect($itemsPayload)->keyBy(fn (array $item): int => (int) $item['id']);
+  app\Http\Controllers\Api\OcRecibidaController.php:827:
+  app\Http\Controllers\Api\OcRecibidaController.php:828:        foreach ($ocRecibida->items->where('seleccionado', true) as $item) {
+  app\Http\Controllers\Api\OcRecibidaController.php:829:            $productoId = $item->productoInventarioId();
+  app\Http\Controllers\Api\OrdenCompraController.php:99:    {
+  app\Http\Controllers\Api\OrdenCompraController.php:100:        $request->validate([
+> app\Http\Controllers\Api\OrdenCompraController.php:101:            'estado' => 'required|in:pendiente,en_proceso,completado'
+  app\Http\Controllers\Api\OrdenCompraController.php:102:        ]);
+  app\Http\Controllers\Api\OrdenCompraController.php:103:
+  app\Http\Controllers\Api\OrdenCompraController.php:104:        $orden = OrdenCompra::findOrFail($id);
+  app\Http\Controllers\Api\OrdenCompraController.php:105:
+  app\Http\Controllers\Api\OrdenCompraController.php:123:
+  app\Http\Controllers\Api\OrdenCompraController.php:124:        $request->validate([
+> app\Http\Controllers\Api\OrdenCompraController.php:125:            'estado' => 'required|in:pendiente,comprado,entregado'
+  app\Http\Controllers\Api\OrdenCompraController.php:126:        ]);
+  app\Http\Controllers\Api\OrdenCompraController.php:127:
+  app\Http\Controllers\Api\OrdenCompraController.php:128:        $item = \App\Models\OrdenCompraItem::findOrFail($id);
+  app\Http\Controllers\Api\OrdenCompraController.php:129:
+  app\Http\Controllers\Api\RequerimientoCompraController.php:30:                'ocRecibida.cotizacion:id,numero',
+  app\Http\Controllers\Api\RequerimientoCompraController.php:31:                'items.producto:id,nombre,sku,codigo',
+> app\Http\Controllers\Api\RequerimientoCompraController.php:32:                'items.productoExterno:id,descripcion,codigo,marca,costo_base_referencial,moneda_id',
+  app\Http\Controllers\Api\RequerimientoCompraController.php:33:                'items.cotizacionItem:id,cotizacion_id,costo_base,costo_unitario',
+> app\Http\Controllers\Api\RequerimientoCompraController.php:34:                'items.cotizacionItem.cotizacion:id,moneda_id',
+  app\Http\Controllers\Api\RequerimientoCompraController.php:35:                'solicitadoPor:id,nombres,apellidos,email',
+  app\Http\Controllers\Api\RequerimientoCompraController.php:36:                'asignadoA:id,nombres,apellidos,email',
+  app\Http\Controllers\Api\RequerimientoCompraController.php:37:            ])
+  app\Http\Controllers\Api\RequerimientoCompraController.php:38:            ->withCount('items');
+  app\Http\Controllers\Api\RequerimientoCompraController.php:78:    }
+  app\Http\Controllers\Api\RequerimientoCompraController.php:79:
+> app\Http\Controllers\Api\RequerimientoCompraController.php:80:    public function sincronizarOcPendientes(Request $request, RequerimientoCompraService $service, WorkflowNotificationService 
+$notifications)
+  app\Http\Controllers\Api\RequerimientoCompraController.php:81:    {
+  app\Http\Controllers\Api\RequerimientoCompraController.php:82:        $validated = $request->validate([
+  app\Http\Controllers\Api\RequerimientoCompraController.php:83:            'limit' => ['nullable', 'integer', 'min:1', 'max:200'],
+  app\Http\Controllers\Api\RequerimientoCompraController.php:84:        ]);
+  app\Http\Controllers\Api\RequerimientoCompraController.php:133:                'items.ocRecibidaItem',
+  app\Http\Controllers\Api\RequerimientoCompraController.php:134:                'items.cotizacionItem:id,cotizacion_id,costo_base,costo_unitario',
+> app\Http\Controllers\Api\RequerimientoCompraController.php:135:                'items.cotizacionItem.cotizacion:id,moneda_id',
+  app\Http\Controllers\Api\RequerimientoCompraController.php:136:                'items.producto',
+> app\Http\Controllers\Api\RequerimientoCompraController.php:137:                'items.productoExterno:id,descripcion,codigo,marca,costo_base_referencial,moneda_id',
+  app\Http\Controllers\Api\RequerimientoCompraController.php:138:                'ocRecibida',
+  app\Http\Controllers\Api\RequerimientoCompraController.php:139:                'ocRecibida.cotizacion:id,numero',
+  app\Http\Controllers\Api\RequerimientoCompraController.php:140:                'solicitadoPor:id,nombres,apellidos,email',
+  app\Http\Controllers\Api\RequerimientoCompraController.php:141:                'asignadoA:id,nombres,apellidos,email',
+  app\Models\OcAtencionItem.php:15:    protected $table = 'oc_atencion_items';
+  app\Models\OcAtencionItem.php:16:
+> app\Models\OcAtencionItem.php:17:    public const ESTADO_PENDIENTE = 'pendiente';
+  app\Models\OcAtencionItem.php:18:
+  app\Models\OcAtencionItem.php:19:    public const ESTADO_ENTREGADO = 'entregado';
+  app\Models\OcAtencionItem.php:20:
+  app\Models\OcAtencionItem.php:21:    public const ESTADO_CANCELADO = 'cancelado';
+  app\Models\OcEmitida.php:46:    ];
+  app\Models\OcEmitida.php:47:
+> app\Models\OcEmitida.php:48:    protected $appends = [
+  app\Models\OcEmitida.php:49:        'documentos_completos',
+  app\Models\OcEmitida.php:50:        'documentos_faltantes',
+  app\Models\OcEmitida.php:51:    ];
+  app\Models\OcEmitida.php:52:
+  app\Models\OcRecibida.php:13:    use Auditable, LogsActivity;
+  app\Models\OcRecibida.php:14:
+> app\Models\OcRecibida.php:15:    public const ESTADO_PENDIENTE = 'pendiente';
+  app\Models\OcRecibida.php:16:
+  app\Models\OcRecibida.php:17:    public const ESTADO_EN_PROCESO = 'en_proceso';
+  app\Models\OcRecibida.php:18:
+  app\Models\OcRecibida.php:19:    public const ESTADO_POR_ENTREGA = 'por_entrega';
+  app\Models\OcRecibida.php:31:    public const ESTADO_COMERCIAL_CANCELADA = 'cancelada';
+  app\Models\OcRecibida.php:32:
+> app\Models\OcRecibida.php:33:    public const ESTADO_LOGISTICO_PENDIENTE = 'pendiente';
+  app\Models\OcRecibida.php:34:
+  app\Models\OcRecibida.php:35:    public const ESTADO_LOGISTICO_PREPARANDO = 'preparando';
+  app\Models\OcRecibida.php:36:
+  app\Models\OcRecibida.php:37:    public const ESTADO_LOGISTICO_PARCIAL = 'parcial';
+  app\Models\OcRecibida.php:39:    public const ESTADO_LOGISTICO_ENTREGADO = 'entregado';
+  app\Models\OcRecibida.php:40:
+> app\Models\OcRecibida.php:41:    public const ESTADO_DOCUMENTAL_PENDIENTE = 'pendiente';
+  app\Models\OcRecibida.php:42:
+  app\Models\OcRecibida.php:43:    public const ESTADO_DOCUMENTAL_INCOMPLETO = 'incompleto';
+  app\Models\OcRecibida.php:44:
+  app\Models\OcRecibida.php:45:    public const ESTADO_DOCUMENTAL_COMPLETO = 'completo';
+  app\Models\OcRecibida.php:46:
+> app\Models\OcRecibida.php:47:    public const ESTADO_FINANCIERO_PENDIENTE = 'pendiente';
+  app\Models\OcRecibida.php:48:
+  app\Models\OcRecibida.php:49:    protected $fillable = [
+  app\Models\OcRecibida.php:50:        'numero',
+  app\Models\OcRecibida.php:51:        'fecha_recepcion',
+  app\Models\OcRecibida.php:75:    ];
+  app\Models\OcRecibida.php:76:
+> app\Models\OcRecibida.php:77:    protected $appends = [
+  app\Models\OcRecibida.php:78:        'documentos_completos',
+  app\Models\OcRecibida.php:79:        'documentos_faltantes',
+  app\Models\OcRecibida.php:80:    ];
+  app\Models\OcRecibida.php:81:
+  app\Models\RequerimientoCompra.php:25:    public const ORIGEN_OTRO = 'otro';
+  app\Models\RequerimientoCompra.php:26:
+> app\Models\RequerimientoCompra.php:27:    public const ESTADO_PENDIENTE = 'pendiente';
+  app\Models\RequerimientoCompra.php:28:
+  app\Models\RequerimientoCompra.php:29:    public const ESTADO_EN_GESTION = 'en_gestion';
+  app\Models\RequerimientoCompra.php:30:
+  app\Models\RequerimientoCompra.php:31:    public const ESTADO_PARCIALMENTE_COMPRADO = 'parcialmente_comprado';
+  app\Models\RequerimientoCompra.php:94:    {
+  app\Models\RequerimientoCompra.php:95:        return [
+> app\Models\RequerimientoCompra.php:96:            self::ESTADO_PENDIENTE,
+  app\Models\RequerimientoCompra.php:97:            self::ESTADO_EN_GESTION,
+  app\Models\RequerimientoCompra.php:98:            self::ESTADO_PARCIALMENTE_COMPRADO,
+  app\Models\RequerimientoCompra.php:99:        ];
+  app\Models\RequerimientoCompra.php:100:    }
+  app\Services\OcAtencionService.php:73:
+  app\Services\OcAtencionService.php:74:                $cantidad = round((float) $itemData['cantidad'], 2);
+> app\Services\OcAtencionService.php:75:                $this->validarCantidadPendiente($ocItem, $cantidad);
+  app\Services\OcAtencionService.php:76:                if ($cantidad > $ocItem->cantidad_preparable) {
+  app\Services\OcAtencionService.php:77:                    throw ValidationException::withMessages([
+  app\Services\OcAtencionService.php:78:                        'stock' => "{$ocItem->descripcion}: solo se pueden preparar {$ocItem->cantidad_preparable} unidades.",
+  app\Services\OcAtencionService.php:79:                    ]);
+  app\Services\OcAtencionService.php:92:                    'cantidad' => $cantidad,
+  app\Services\OcAtencionService.php:93:                    'cantidad_entregada' => 0,
+> app\Services\OcAtencionService.php:94:                    'estado' => OcAtencionItem::ESTADO_PENDIENTE,
+  app\Services\OcAtencionService.php:95:                ]);
+  app\Services\OcAtencionService.php:96:
+  app\Services\OcAtencionService.php:97:                $serieIds = collect($itemData['producto_serie_ids'] ?? [])
+  app\Services\OcAtencionService.php:98:                    ->map(fn ($id): int => (int) $id)
+  app\Services\OcAtencionService.php:147:                throw ValidationException::withMessages(['oc_recibida' => 'No se puede confirmar una atención de una OC cancelada.']);
+  app\Services\OcAtencionService.php:148:            }
+> app\Services\OcAtencionService.php:149:            $monedaId = $ocRecibida?->cotizacion?->moneda_id;
+  app\Services\OcAtencionService.php:150:
+  app\Services\OcAtencionService.php:151:            foreach ($atencion->items->sortBy('producto_id') as $atencionItem) {
+  app\Services\OcAtencionService.php:152:                $ocItem = $atencionItem->ocRecibidaItem;
+  app\Services\OcAtencionService.php:153:
+  app\Services\OcAtencionService.php:159:
+  app\Services\OcAtencionService.php:160:                $cantidad = (float) $atencionItem->cantidad;
+> app\Services\OcAtencionService.php:161:                $this->validarCantidadEntregadaPendiente($atencionItem, $cantidad);
+  app\Services\OcAtencionService.php:162:                $productoId = $atencionItem->producto_id ?: $ocItem->productoInventarioId();
+  app\Services\OcAtencionService.php:163:
+  app\Services\OcAtencionService.php:164:                if (! $productoId) {
+  app\Services\OcAtencionService.php:165:                    throw ValidationException::withMessages([
+  app\Services\OcAtencionService.php:275:                ipOrigen: $request->ip(),
+  app\Services\OcAtencionService.php:276:                userAgent: $request->userAgent(),
+> app\Services\OcAtencionService.php:277:                monedaId: $orden->cotizacion?->moneda_id,
+  app\Services\OcAtencionService.php:278:            );
+  app\Services\OcAtencionService.php:279:        }
+  app\Services\OcAtencionService.php:280:
+  app\Services\OcAtencionService.php:281:        // La cobertura persistida requiere reserva real. La entrega se marca solo al confirmar.
+  app\Services\OcAtencionService.php:296:    }
+  app\Services\OcAtencionService.php:297:
+> app\Services\OcAtencionService.php:298:    private function validarCantidadPendiente(OcRecibidaItem $ocItem, float $cantidad): void
+  app\Services\OcAtencionService.php:299:    {
+  app\Services\OcAtencionService.php:300:        if ($cantidad <= 0) {
+  app\Services\OcAtencionService.php:301:            throw ValidationException::withMessages(['cantidad' => 'La cantidad debe ser mayor a cero.']);
+  app\Services\OcAtencionService.php:302:        }
+  app\Services\OcAtencionService.php:303:
+> app\Services\OcAtencionService.php:304:        $pendiente = $this->cantidadPendientePreparacion($ocItem);
+  app\Services\OcAtencionService.php:305:
+> app\Services\OcAtencionService.php:306:        if ($cantidad > $pendiente) {
+  app\Services\OcAtencionService.php:307:            throw ValidationException::withMessages([
+> app\Services\OcAtencionService.php:308:                'cantidad' => "La cantidad de {$ocItem->descripcion} supera el pendiente de atencion ({$pendiente}).",
+  app\Services\OcAtencionService.php:309:            ]);
+  app\Services\OcAtencionService.php:310:        }
+  app\Services\OcAtencionService.php:311:    }
+  app\Services\OcAtencionService.php:312:
+> app\Services\OcAtencionService.php:313:    private function validarCantidadEntregadaPendiente(OcAtencionItem $atencionItem, float $cantidad): void
+  app\Services\OcAtencionService.php:314:    {
+  app\Services\OcAtencionService.php:315:        $ocItem = $atencionItem->ocRecibidaItem;
+  app\Services\OcAtencionService.php:316:        $entregadoOtros = OcAtencionItem::query()
+  app\Services\OcAtencionService.php:317:            ->where('oc_recibida_item_id', $ocItem->id)
+  app\Services\OcAtencionService.php:324:        if ($cantidad > $maximo) {
+  app\Services\OcAtencionService.php:325:            throw ValidationException::withMessages([
+> app\Services\OcAtencionService.php:326:                'cantidad' => "La entrega de {$atencionItem->descripcion} supera el pendiente real ({$maximo}).",
+  app\Services\OcAtencionService.php:327:            ]);
+  app\Services\OcAtencionService.php:328:        }
+  app\Services\OcAtencionService.php:329:    }
+  app\Services\OcAtencionService.php:330:
+> app\Services\OcAtencionService.php:331:    private function cantidadPendientePreparacion(OcRecibidaItem $ocItem): float
+  app\Services\OcAtencionService.php:332:    {
+  app\Services\OcAtencionService.php:333:        $cantidadEnAtencionesActivas = OcAtencionItem::query()
+  app\Services\OcAtencionService.php:334:            ->where('oc_recibida_item_id', $ocItem->id)
+  app\Services\OcAtencionService.php:335:            ->whereHas('atencion', fn ($query) => $query->where('estado', '!=', OcAtencion::ESTADO_CANCELADO))
+  app\Services\OcAtencionService.php:424:
+  app\Services\OcAtencionService.php:425:        if ($items->isEmpty() || $items->where('comprado', true)->isEmpty()) {
+> app\Services\OcAtencionService.php:426:            $estado = OcRecibida::ESTADO_PENDIENTE;
+  app\Services\OcAtencionService.php:427:        } elseif ($items->where('comprado', false)->isNotEmpty()) {
+  app\Services\OcAtencionService.php:428:            $estado = OcRecibida::ESTADO_EN_PROCESO;
+  app\Services\OcAtencionService.php:429:        } elseif ($items->where('entregado', false)->isNotEmpty()) {
+  app\Services\OcAtencionService.php:430:            $estado = OcRecibida::ESTADO_POR_ENTREGA;
+  app\Services\OcAtencionService.php:445:                ? OcRecibida::ESTADO_DOCUMENTAL_COMPLETO
+  app\Services\OcAtencionService.php:446:                : OcRecibida::ESTADO_DOCUMENTAL_INCOMPLETO;
+> app\Services\OcAtencionService.php:447:            $payload['estado_financiero'] = $ocRecibida->estado_financiero ?: OcRecibida::ESTADO_FINANCIERO_PENDIENTE;
+  app\Services\OcAtencionService.php:448:        }
+  app\Services\OcAtencionService.php:449:
+  app\Services\OcAtencionService.php:450:        $ocRecibida->forceFill($payload)->save();
+  app\Services\OcAtencionService.php:451:    }
+  app\Services\OcAtencionService.php:456:
+  app\Services\OcAtencionService.php:457:        if ($total <= 0) {
+> app\Services\OcAtencionService.php:458:            return OcRecibida::ESTADO_LOGISTICO_PENDIENTE;
+  app\Services\OcAtencionService.php:459:        }
+  app\Services\OcAtencionService.php:460:
+  app\Services\OcAtencionService.php:461:        $entregado = OcAtencionItem::query()
+  app\Services\OcAtencionService.php:462:            ->whereHas('atencion', fn ($query) => $query
+  app\Services\OcAtencionService.php:479:            ->exists();
+  app\Services\OcAtencionService.php:480:
+> app\Services\OcAtencionService.php:481:        return $preparando ? OcRecibida::ESTADO_LOGISTICO_PREPARANDO : OcRecibida::ESTADO_LOGISTICO_PENDIENTE;
+  app\Services\OcAtencionService.php:482:    }
+  app\Services\OcAtencionService.php:483:
+  app\Services\OcAtencionService.php:484:    private function generarNumero(): string
+  app\Services\OcAtencionService.php:485:    {
+  app\Services\OrdenCompraService.php:50:                'fecha' => now(),
+  app\Services\OrdenCompraService.php:51:
+> app\Services\OrdenCompraService.php:52:                'estado' => 'pendiente', // Estado inicial
+  app\Services\OrdenCompraService.php:53:
+  app\Services\OrdenCompraService.php:54:                'observaciones' => $dataExtra['observaciones'] ?? null,
+  app\Services\OrdenCompraService.php:55:                'fecha_entrega' => $dataExtra['fecha_entrega'] ?? null,
+  app\Services\OrdenCompraService.php:56:
+  app\Services\OrdenCompraService.php:110:                    'subtotal' => round($subtotalItem, 2),
+  app\Services\OrdenCompraService.php:111:
+> app\Services\OrdenCompraService.php:112:                    'estado' => 'pendiente', // Estado inicial
+  app\Services\OrdenCompraService.php:113:                ]);
+  app\Services\OrdenCompraService.php:114:
+  app\Services\OrdenCompraService.php:115:                if ($item->producto) {
+  app\Services\OrdenCompraService.php:116:                    app(InventarioService::class)->registrarSalida(
+  app\Services\OrdenCompraService.php:123:                        createdBy: $cotizacion->user_id,
+  app\Services\OrdenCompraService.php:124:                        observacion: 'Salida generada desde orden de compra de cotizacion',
+> app\Services\OrdenCompraService.php:125:                        monedaId: $cotizacion->moneda_id
+  app\Services\OrdenCompraService.php:126:                    );
+  app\Services\OrdenCompraService.php:127:                }
+  app\Services\OrdenCompraService.php:128:
+  app\Services\OrdenCompraService.php:129:                $subtotal += $subtotalItem;
+  app\Services\RequerimientoCompraService.php:52:                'origen_tipo' => $data['origen_tipo'],
+  app\Services\RequerimientoCompraService.php:53:                'oc_recibida_id' => $data['oc_recibida_id'] ?? null,
+> app\Services\RequerimientoCompraService.php:54:                'estado' => RequerimientoCompra::ESTADO_PENDIENTE,
+  app\Services\RequerimientoCompraService.php:55:                'prioridad' => $data['prioridad'] ?? RequerimientoCompra::PRIORIDAD_NORMAL,
+  app\Services\RequerimientoCompraService.php:56:                'solicitado_por' => $request->user()?->id,
+  app\Services\RequerimientoCompraService.php:57:                'asignado_a' => $data['asignado_a'] ?? null,
+  app\Services\RequerimientoCompraService.php:58:                'observacion' => $data['observacion'] ?? null,
+  app\Services\RequerimientoCompraService.php:70:                    'cantidad_comprada' => 0,
+  app\Services\RequerimientoCompraService.php:71:                    'cantidad_recibida' => 0,
+> app\Services\RequerimientoCompraService.php:72:                    'estado' => RequerimientoCompra::ESTADO_PENDIENTE,
+  app\Services\RequerimientoCompraService.php:73:                ]);
+  app\Services\RequerimientoCompraService.php:74:            }
+  app\Services\RequerimientoCompraService.php:75:
+  app\Services\RequerimientoCompraService.php:76:            return $requerimiento->refresh()->load($this->relations());
+  app\Services\RequerimientoCompraService.php:113:                'origen_tipo' => RequerimientoCompra::ORIGEN_OC_CLIENTE,
+  app\Services\RequerimientoCompraService.php:114:                'oc_recibida_id' => $ocRecibida->id,
+> app\Services\RequerimientoCompraService.php:115:                'estado' => RequerimientoCompra::ESTADO_PENDIENTE,
+  app\Services\RequerimientoCompraService.php:116:                'prioridad' => $data['prioridad'] ?? RequerimientoCompra::PRIORIDAD_NORMAL,
+  app\Services\RequerimientoCompraService.php:117:                'solicitado_por' => $request->user()?->id,
+  app\Services\RequerimientoCompraService.php:118:                'asignado_a' => $data['asignado_a'] ?? null,
+  app\Services\RequerimientoCompraService.php:119:                'observacion' => $data['observacion'] ?? "Faltantes generados desde OC {$ocRecibida->numero}",
+  app\Services\RequerimientoCompraService.php:131:                    'cantidad_comprada' => 0,
+  app\Services\RequerimientoCompraService.php:132:                    'cantidad_recibida' => 0,
+> app\Services\RequerimientoCompraService.php:133:                    'estado' => RequerimientoCompra::ESTADO_PENDIENTE,
+  app\Services\RequerimientoCompraService.php:134:                ]);
+  app\Services\RequerimientoCompraService.php:135:            }
+  app\Services\RequerimientoCompraService.php:136:
+  app\Services\RequerimientoCompraService.php:137:            return $requerimiento->refresh()->load($this->relations());
+  app\Services\RequerimientoCompraService.php:151:                $solicitado = (float) $item->cantidad_recibida;
+  app\Services\RequerimientoCompraService.php:152:                // La cobertura incluye lo preparado y entregado, la reserva propia y el stock libre.
+> app\Services\RequerimientoCompraService.php:153:                $pendiente = max(0, round((float) $item->cantidad_pendiente_preparacion - (float) $item->cantidad_preparable, 2));
+> app\Services\RequerimientoCompraService.php:154:                if ($pendiente <= 0) {
+  app\Services\RequerimientoCompraService.php:155:                    return null;
+  app\Services\RequerimientoCompraService.php:156:                }
+> app\Services\RequerimientoCompraService.php:157:                $cubierto = round($solicitado - $pendiente, 2);
+  app\Services\RequerimientoCompraService.php:158:                $activoPrevio = $this->cantidadEnRequerimientosActivos($item);
+> app\Services\RequerimientoCompraService.php:159:                $faltante = max(0, round($pendiente - $activoPrevio, 2));
+  app\Services\RequerimientoCompraService.php:160:
+  app\Services\RequerimientoCompraService.php:161:                if ($faltante <= 0) {
+  app\Services\RequerimientoCompraService.php:162:                    return null;
+  app\Services\RequerimientoCompraService.php:163:                }
+  app\Services\RequerimientoCompraService.php:215:            'items.ocRecibidaItem',
+  app\Services\RequerimientoCompraService.php:216:            'items.cotizacionItem:id,cotizacion_id,costo_base,costo_unitario',
+> app\Services\RequerimientoCompraService.php:217:            'items.cotizacionItem.cotizacion:id,moneda_id',
+  app\Services\RequerimientoCompraService.php:218:            'items.producto',
+> app\Services\RequerimientoCompraService.php:219:            'items.productoExterno:id,descripcion,codigo,marca,costo_base_referencial,moneda_id',
+  app\Services\RequerimientoCompraService.php:220:            'ocRecibida',
+  app\Services\RequerimientoCompraService.php:221:            'solicitadoPor:id,nombres,apellidos,email',
+  app\Services\RequerimientoCompraService.php:222:            'asignadoA:id,nombres,apellidos,email',
+  app\Services\RequerimientoCompraService.php:223:        ];
+
+
